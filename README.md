@@ -20,6 +20,11 @@ Live mode keeps all state in Neon (`src/lib/room.ts`, one endpoint `/api/room`),
 
 Tested Dec 14 on a local Postgres with five browsers (host, moderator, three parents, one on a phone): join with the name prefilled, waiting screen, Go live, slide changes, a live poll, questions with status, answer for everyone, send to host, spotlight, pushed button and panel, raise hand and invite to talk, remove, end, and the admin report from real rows. First-time setup from the admin page (Create the tables, create a session) tested on an empty database. Not tested here: LiveKit video and audio (needs the keys; check in the dry run).
 
+## Two different "Neon"s
+
+- **Gemini 4 Neon** is the AI model (`gemini-group/gemini-4-neon` on the Trilogy gateway). It drafts the moderator's answers, chapters and the team readout, and it's the default coding model in `opencode.json`. Set in Vercel as `AI_MODEL`.
+- **Neon Postgres** is the database (Vercel Storage > Neon). Any Postgres works if you'd rather use another: set `DATABASE_URL`.
+
 ## Setup, in order (about 20 minutes)
 
 1. **Repo.** Push this folder to GitHub (private) and connect it to the Vercel project `alpha-open-house` on the Strata team (already created, public, framework Astro).
