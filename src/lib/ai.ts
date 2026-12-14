@@ -17,7 +17,9 @@ type Msg = { role: "system" | "user" | "assistant"; content: string };
 export async function chat(messages: Msg[], opts: { model?: string; json?: boolean; maxTokens?: number } = {}) {
   const key = env.tfyKey();
   if (!key) return null;
-  const res = await fetch(`${env.tfyBaseUrl()}/chat/completions`, {
+  let res: Response;
+  try {
+    res = await fetch(`${env.tfyBaseUrl()}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({
@@ -28,7 +30,11 @@ export async function chat(messages: Msg[], opts: { model?: string; json?: boole
       ...(opts.json ? { response_format: { type: "json_object" } } : {}),
     }),
     signal: AbortSignal.timeout(20_000),
-  });
+    });
+  } catch (e) {
+    console.error("ai gateway unreachable", String(e).slice(0, 200));
+    return null;
+  }
   if (!res.ok) {
     console.error("ai gateway", res.status, (await res.text()).slice(0, 300));
     return null;
@@ -92,10 +98,46 @@ export async function triageQuestion(question: string, openQuestions: string[]):
     { json: true, maxTokens: 300 },
   );
   if (!out) return null;
+  const parsed = parseJson<QuestionTriage>(out);
+  if (!parsed) console.error("ai triage: not JSON", out.slice(0, 200));
+  return parsed;
+}
+
+/** Models often wrap JSON in ```json fences or add a line before it: take the first {...} block. */
+export function parseJson<T>(out: string): T | null {
+  const s = out.replace(/```(?:json)?/gi, "");
+  const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
   try {
-    return JSON.parse(out) as QuestionTriage;
+    return JSON.parse(s.slice(a, b + 1)) as T;
   } catch {
     return null;
+  }
+}
+
+/** For the admin setup card: is the key good, does the gateway list our model, does a tiny call work? */
+export async function aiCheck() {
+  const key = env.tfyKey();
+  if (!key) return { ok: false, step: "key", detail: "TFY_API_KEY not set" };
+  const base = env.tfyBaseUrl();
+  try {
+    const m = await fetch(`${base}/models`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
+    const mt = await m.text();
+    const ids = [...mt.matchAll(/"id"\s*:\s*"([^"]+)"/g)].map((x) => x[1]);
+    const want = env.aiModelFast();
+    const r = await fetch(`${base}/chat/completions`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: want, messages: [{ role: "user", content: "Reply with the word OK." }], max_tokens: 5 }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const rt = await r.text();
+    return {
+      ok: r.ok, step: "chat", models_status: m.status, model: want, model_listed: ids.includes(want),
+      similar: ids.filter((i) => /neon|astra|gemini/i.test(i)).slice(0, 12), chat_status: r.status, chat_body: rt.slice(0, 240),
+    };
+  } catch (e) {
+    return { ok: false, step: "network", detail: String(e).slice(0, 200) };
   }
 }
 
@@ -123,7 +165,7 @@ export async function chaptersFor(
   );
   if (!out) return null;
   try {
-    return (JSON.parse(out) as { chapters: { t_sec: number; title: string }[] }).chapters;
+    return parseJson<{ chapters: { t_sec: number; title: string }[] }>(out)?.chapters ?? null;
   } catch {
     return null;
   }

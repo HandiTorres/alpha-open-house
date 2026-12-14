@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import schema from "../../db/schema.sql?raw";
 import { sql } from "./db";
 import { env } from "./env";
+import { aiCheck } from "./ai";
 
 export async function migrate(): Promise<string[]> {
   const list = "select table_name from information_schema.tables where table_schema = 'public' order by 1";
@@ -29,7 +30,7 @@ export async function migrate(): Promise<string[]> {
   }
 }
 
-export async function health() {
+export async function health(deep = false) {
   const has = (k: string) => !!process.env[k];
   let db = "missing";
   let tables = false;
@@ -51,5 +52,6 @@ export async function health() {
     posthog: has("POSTHOG_KEY"),
     cron: has("CRON_SECRET"),
     ctas: env.ctaUrls(),
+    aiCheck: deep ? await aiCheck() : undefined,
   };
 }

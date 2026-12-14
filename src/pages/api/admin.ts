@@ -22,7 +22,7 @@ const keyOk = (request: Request) => {
 export const GET: APIRoute = async ({ request, url }) => {
   if (!keyOk(request)) return new Response(null, { status: 401 });
   const action = url.searchParams.get("action");
-  if (action === "health") return json(await health());
+  if (action === "health") return json(await health(url.searchParams.get("deep") === "1"));
   if (action === "sessions") {
     const rows = await sessionList();
     return json({
