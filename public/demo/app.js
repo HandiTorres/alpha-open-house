@@ -436,7 +436,7 @@
       ${c ? `<div class="card" style="margin-bottom:16px;background:#f2fff7"><b>Session created.</b><div class="small" style="margin-top:6px">Host link: <code>${esc(c.host_link)}</code><br/>Moderator link: <code>${esc(c.mod_link)}</code></div></div>` : ""}
       <div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>When</th><th>Status</th><th>Registered</th><th>Host</th><th></th></tr>
       ${list.length ? list.map((x) => `<tr><td><b>${esc(fmtWhen(x.starts_at))}</b><div class="tiny muted">${esc(x.id)}</div></td><td><span class="tag ${x.status === "live" ? "red" : x.status === "ended" ? "" : "blue"}">${esc(x.status)}</span></td><td>${x.registered}</td><td>${esc(x.host_name || "")}</td>
-        <td style="white-space:nowrap"><a class="btn sm light" href="${esc(x.host_link)}" target="_blank">Host</a> <a class="btn sm light" href="${esc(x.mod_link)}" target="_blank">Moderator</a> <button class="btn sm light" data-act="pickSession" data-sid="${esc(x.id)}">Report</button></td></tr>`).join("") : `<tr><td colspan="5" class="muted">No sessions yet.</td></tr>`}</table></div>
+        <td style="white-space:nowrap"><a class="btn sm light" href="${esc(x.host_link)}" target="_blank">Host</a> <a class="btn sm light" href="${esc(x.mod_link)}" target="_blank">Moderator</a> <button class="btn sm light" data-act="pickSession" data-sid="${esc(x.id)}">Report</button>${x.status === "scheduled" ? ` <button class="btn sm ghost" data-act="cancelSession" data-sid="${esc(x.id)}">${local.cancelArm === x.id ? "Click again to cancel" : "Cancel"}</button>` : ""}</td></tr>`).join("") : `<tr><td colspan="5" class="muted">No sessions yet.</td></tr>`}</table></div>
       <div class="card" style="margin-top:16px"><h3>New session</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
         <div><label class="f" for="ns_date">Date</label><input id="ns_date" type="date"/></div><div><label class="f" for="ns_time">Time (Central)</label><input id="ns_time" type="time" value="18:30"/></div>
         <div><label class="f" for="ns_host">Host's name (shown to parents)</label><input id="ns_host" placeholder="First and last name"/></div></div>
@@ -851,6 +851,11 @@
       const out = await adminPost({ action: "create_session", id, starts_at: iso, host_name: v("ns_host") || null });
       if (out.error) return toast(out.error);
       local.admin.sessions = null; local.admin.created = out; adminLoad(id);
+    },
+    cancelSession: async (el) => {
+      const sid = el.dataset.sid;
+      if (local.cancelArm !== sid) { local.cancelArm = sid; render(); setTimeout(() => { if (local.cancelArm === sid) { local.cancelArm = null; render(); } }, 3000); return; }
+      local.cancelArm = null; await adminPost({ action: "cancel_session", id: sid }); toast("Cancelled. It's off the sign-up page."); local.admin.sessions = null; adminLoad();
     },
     migrate: async () => {
       toast("Creating the tables…"); const out = await adminPost({ action: "migrate" });
