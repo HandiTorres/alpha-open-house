@@ -160,7 +160,7 @@
     if (S.status === "backstage" && role === "viewer") {
       // Paper: "5 · The live room" > L2 Lobby. Videos loop in a layer that survives re-renders (see lobbySync).
       inner = lobbyItems().length ? `<div id="lobbyslot" class="lobbyslot"></div>`
-        : `<div class="waiting"><div><div class="sk">Lobby · starts in <span data-clock="start">${mmss(S.startsAt - now())}</span></div><h2>You're in. We start at ${esc(startTime())}.</h2></div></div>`;
+        : `<div class="slide img"><img src="${ASSET}deck/00-p1-starting-soon.jpg" alt="Starting soon. You're in. We start at ${esc(startTime())}." /></div><div class="lobbychip low"><i></i>Lobby · starts in <span data-clock="start">${mmss(S.startsAt - now())}</span></div>`; // no lobby videos yet: the deck's own pre-roll slide
     } else if (S.status === "ended" && role === "viewer") {
       inner = `<div class="waiting"><div><h2>Thanks for coming.</h2><p style="color:#d6d6ec">Your replay and next step land in your inbox within the hour.</p></div></div>`;
     } else if (S.sharing || sc.kind === "demo") {

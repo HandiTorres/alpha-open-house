@@ -28,6 +28,7 @@ test("parseLobby caps the list at 20", () => {
 
 test("lobbyFor uses the defaults until a session sets its own list, and an empty list means no videos", () => {
   assert.deepEqual(lobbyFor(null), DEFAULT_LOBBY);
+  assert.equal(DEFAULT_LOBBY.length, 0); // no TSA footage by default
   assert.deepEqual(lobbyFor({}), DEFAULT_LOBBY);
   assert.deepEqual(lobbyFor({ lobby: [] }), []);
   assert.deepEqual(lobbyFor({ lobby: [{ title: "x", url: "https://example.com/page" }] }), []);

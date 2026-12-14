@@ -7,7 +7,6 @@ window.DEMO = {
   promise: "In 45 minutes you'll see exactly how your athlete's school day works: 2x the learning in 2 focused hours, at their own level, and the rest of the day for training.",
   // Lobby videos before the host goes live (Paper: L2 Lobby). Same defaults as src/lib/lobby.ts.
   lobby: [
-    { title: "Why families choose Texas Sports Academy", url: "https://www.youtube.com/watch?v=mJeF2lyv_OM" },
   ],
   walkOut: ["How TimeBack teaches each subject at your athlete's level", "What a real week looks like around practice and tournaments", "What it costs, what's included, and how to try a free school day"],
 

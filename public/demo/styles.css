@@ -382,3 +382,4 @@ input, textarea, select { border: 1.5px solid var(--line); border-radius: 14px; 
 .stage .slide.img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; display: block; }
 .stage.has-img .cam { width: 15%; right: 1.4%; bottom: 1.4%; } /* smaller, so it covers less of the slide */
 .notes { white-space: pre-line; max-height: 300px; overflow: auto; }
+.stage .lobbychip { z-index: 3; } .lobbychip.low { top: auto; bottom: 12px; }

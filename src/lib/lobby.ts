@@ -4,12 +4,11 @@
 
 export type LobbyItem = { title: string; url: string };
 
-// Starting list: the one video found so far on Alpha School's own YouTube channel with parents,
-// students and coaches (checked in the embed Dec 14 2026). Add the team's own footage in admin.
-// Only Alpha's own channels: a Dec 14 check found a look-alike video from another creator.
-export const DEFAULT_LOBBY: LobbyItem[] = [
-  { title: "Why families choose Texas Sports Academy", url: "https://www.youtube.com/watch?v=mJeF2lyv_OM" },
-];
+// No default videos: Alpha Sports footage must not say or show Texas Sports Academy (Alejandro's rule, Dec 9 2026),
+// and the one Alpha School channel video found so far is TSA's. Until the team adds videos in admin, parents see the
+// deck's own "Starting soon" slide with the countdown. Good fits: MacKenzie and Joe on Alpha's channels, the learning
+// science team, parent and student testimonials, B-roll of training.
+export const DEFAULT_LOBBY: LobbyItem[] = [];
 
 const YT = /^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{11}/;
 const FILE = /^https:\/\/[^\s]+\.(?:mp4|webm|mov|m4v)(?:\?[^\s]*)?$/i;
