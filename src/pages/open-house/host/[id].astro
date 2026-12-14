@@ -1,0 +1,10 @@
+---
+// Host studio or moderator, by which key is in the link: /open-house/host/<session id>?k=<host_key | mod_key>
+import Room from "../../../layouts/Room.astro";
+import { who } from "../../../lib/room";
+const k = Astro.url.searchParams.get("k") ?? Astro.url.searchParams.get("key") ?? "";
+const { id } = Astro.params;
+const w = k ? await who(id ?? "", { k }).catch(() => null) : null;
+if (!w) return new Response("This host link isn't valid.", { status: 403, headers: { "content-type": "text/plain" } });
+---
+<Room title={w.role === "host" ? "Host studio · Alpha Live" : "Moderator · Alpha Live"} config={{ role: w.role, sid: id, k }} />

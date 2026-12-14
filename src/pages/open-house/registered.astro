@@ -1,0 +1,26 @@
+---
+// C · You're registered. Paper page C has the final copy, the 45-second host video and the "Before [day]" list.
+import Base from "../../layouts/Base.astro";
+import { registrationByToken, sessionById } from "../../lib/db";
+import { whenLine } from "../../lib/events";
+
+const t = Astro.url.searchParams.get("t") ?? "";
+const reg = await registrationByToken(t).catch(() => null);
+const session = reg ? await sessionById(reg.session_id) : null;
+if (!reg || !session) return Astro.redirect("/open-house");
+const joinPath = `/open-house/live/${session.id}?t=${t}`;
+---
+<Base title="You're registered · Alpha Sports open house">
+  <main class="wrap narrow">
+    <h1>You're set{reg.parent_first ? `, ${reg.parent_first}` : ""}.</h1>
+    <div class="card">
+      <p style="font-size:20px;font-weight:600;margin:0 0 6px">{whenLine(session.starts_at)}</p>
+      <p class="muted">We'll email you the day before and an hour before. Your link is personal, so it takes you straight in.</p>
+      <div class="row" style="margin-top:16px;flex-wrap:wrap">
+        <a class="btn" href={`/api/ics?t=${t}`}>Add to calendar</a>
+        <a class="btn ghost" href={joinPath}>Open my link</a>
+      </div>
+    </div>
+    <!-- TODO(phase 1, copy): host video (45 s), the "Before [day]" list and the Jelani card from Paper page C -->
+  </main>
+</Base>

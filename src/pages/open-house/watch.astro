@@ -1,0 +1,14 @@
+---
+// E · On-demand (/open-house/watch). A 3-field form, then the 25 to 30 minute cut.
+// The on-demand cut is the session row with id 'on-demand' (kind on_demand, recording_url = the cut).
+// Phase 3 builds it: the form posts to /api/register with session_id 'on-demand', then the player
+// sends mode 'on_demand' heartbeats exactly like the replay page.
+import Base from "../../layouts/Base.astro";
+---
+<Base title="Watch the open house · Alpha Sports Academy Online">
+  <main class="wrap narrow">
+    <h1>Watch it now.</h1>
+    <p class="muted">Phase 3: form (first name, email, athlete's grade) then the on-demand player with chapters.</p>
+    <a class="btn ghost" href="/open-house">Or join a live time</a>
+  </main>
+</Base>

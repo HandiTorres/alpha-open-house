@@ -1,0 +1,28 @@
+{
+  "name": "alpha-open-house",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "node --test --experimental-strip-types --no-warnings src/**/*.test.ts",
+    "db:migrate": "node scripts/migrate.mjs"
+  },
+  "dependencies": {
+    "@astrojs/vercel": "10.0.8",
+    "@neondatabase/serverless": "1.2.2",
+    "astro": "6.3.8",
+    "livekit-client": "2.26.3",
+    "livekit-server-sdk": "2.20.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.9",
+    "@astrojs/language-server": "^2.16.11",
+    "@types/node": "^22.20.8",
+    "postgres": "^3.4.11",
+    "typescript": "^5.9.0"
+  }
+}

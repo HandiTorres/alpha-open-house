@@ -1,0 +1,46 @@
+---
+// Matches Arpan's site (alphaschool-arpan.vercel.app, read Dec 3): #F8F8F8 ground, #0B0B1A text,
+// #0000EF accent, Plus Jakarta Sans 800 for headings, Inter for body, pill buttons.
+interface Props { title: string; description?: string; noindex?: boolean }
+const { title, description = "A live look at Alpha Sports Academy Online, with time for your questions.", noindex = true } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>
+
+<style is:global>
+  :root { --ground: #f8f8f8; --ink: #0b0b1a; --muted: #55556a; --accent: #0000ef; --line: #e4e4ec; --card: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.55 Inter, system-ui, sans-serif; }
+  h1, h2, h3 { font-family: "Plus Jakarta Sans", Inter, sans-serif; font-weight: 800; line-height: 1.15; margin: 0 0 0.5em; }
+  h1 { font-size: clamp(28px, 5vw, 44px); }
+  a { color: var(--accent); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
+  .narrow { max-width: 560px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 999px;
+         background: var(--accent); color: #fff; font: 600 16px Inter, sans-serif; padding: 14px 22px; cursor: pointer; text-decoration: none; }
+  .btn.ghost { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 6px; }
+  input, select, textarea { width: 100%; font: 16px Inter, sans-serif; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .row { display: flex; gap: 12px; }
+  .row > * { flex: 1; }
+  .slot { display: block; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 8px 0; cursor: pointer; background: #fff; }
+  .slot:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 3px #0000ef22; }
+  .slot input { width: auto; margin-right: 10px; }
+  .error { color: #b00020; font-size: 14px; min-height: 1.2em; }
+</style>

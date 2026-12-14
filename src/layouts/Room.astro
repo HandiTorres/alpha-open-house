@@ -1,0 +1,30 @@
+---
+// Shell for the live room, host studio, moderator and admin: the same UI as /demo (public/demo/app.js),
+// switched to live mode by window.ALPHA_LIVE. LiveKit's browser SDK is bundled here and handed to app.js.
+interface Props { title: string; config: Record<string, unknown>; media?: boolean }
+const { title, config, media = true } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="robots" content="noindex" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" />
+    <link rel="stylesheet" href="/demo/styles.css" />
+  </head>
+  <body class="live">
+    <div class="demobar" style="display:none"><div class="in" id="demobar"></div></div>
+    <div id="app"></div>
+    <script is:inline define:vars={{ config }}>window.ALPHA_LIVE = config;</script>
+    <script is:inline src="/demo/data.js"></script>
+    <script is:inline src="/demo/app.js"></script>
+    {media && <script>
+      import * as LK from "livekit-client";
+      (window as any).LK = LK;
+      window.dispatchEvent(new Event("lk-ready"));
+    </script>}
+  </body>
+</html>

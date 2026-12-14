@@ -1,0 +1,8 @@
+---
+// The parent's room. Link (from every email and the calendar file): /open-house/live/<session id>?t=<join token>
+import Room from "../../../layouts/Room.astro";
+import { env } from "../../../lib/env";
+const t = Astro.url.searchParams.get("t") ?? "";
+const { id } = Astro.params;
+---
+<Room title="Live open house · Alpha Sports Academy Online" config={{ role: "viewer", sid: id, t, ctas: env.ctaUrls() }} />

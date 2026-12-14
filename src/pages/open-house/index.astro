@@ -1,0 +1,88 @@
+---
+// B · Sign-up (/open-house). Copy is placeholder until the Paper file's final copy is pasted in
+// ("Alpha Sports open house: pages and flow for Arpan (Dec 3)", page B).
+import Base from "../../layouts/Base.astro";
+import { upcomingSessions } from "../../lib/db";
+import { whenLine } from "../../lib/events";
+
+let sessions: Awaited<ReturnType<typeof upcomingSessions>> = [];
+let dbError = false;
+try {
+  sessions = await upcomingSessions(4);
+} catch {
+  dbError = true; // no DATABASE_URL yet: the page still renders
+}
+const preselect = Astro.url.searchParams.get("session");
+const consentText =
+  "Yes, text me reminders and follow-ups about the open house. Message and data rates may apply. Reply STOP to opt out.";
+---
+<Base title="Live open house · Alpha Sports Academy Online">
+  <main class="wrap narrow">
+    <p class="muted">Live, right in your browser. Nothing to download.</p>
+    <h1>See how the school works, live.</h1>
+    <p>About 45 minutes: how the two-hour school day works, a real student's week, and your questions answered.</p>
+
+    <form id="f" class="card" novalidate>
+      <h3>Pick a time</h3>
+      {sessions.length === 0 && (
+        <p class="muted">{dbError ? "Times load once the database is connected." : "No live times are posted right now."} You can <a href="/open-house/watch">watch it now</a> instead.</p>
+      )}
+      {sessions.map((s, i) => (
+        <label class="slot">
+          <input type="radio" name="session_id" value={s.id} checked={preselect ? preselect === s.id : i === 0} required />
+          {whenLine(s.starts_at)}
+        </label>
+      ))}
+      <p class="muted"><a href="/open-house/watch">Can't make a time? Watch it now.</a></p>
+
+      <div class="row">
+        <div><label for="pf">Your first name</label><input id="pf" name="parent_first" autocomplete="given-name" required /></div>
+        <div><label for="pl">Last name</label><input id="pl" name="parent_last" autocomplete="family-name" /></div>
+      </div>
+      <div class="row">
+        <div><label for="sf">Your athlete's first name</label><input id="sf" name="student_first" /></div>
+        <div>
+          <label for="g">Grade</label>
+          <select id="g" name="grade">
+            <option value="">Pick one</option>
+            {/* TODO: confirm the grade range with Arpan */}
+            {["6", "7", "8", "9", "10", "11", "12"].map((g) => <option value={g}>{g}th</option>)}
+          </select>
+        </div>
+      </div>
+      <label for="e">Email</label><input id="e" name="email" type="email" autocomplete="email" required />
+      <label for="m">Mobile (optional)</label><input id="m" name="mobile" type="tel" autocomplete="tel" />
+      <label class="muted" style="font-weight:400;display:flex;gap:10px;align-items:flex-start">
+        <input type="checkbox" name="sms_consent" style="width:auto;margin-top:4px" /> {consentText}
+      </label>
+      <p class="error" id="err"></p>
+      <button class="btn" type="submit" style="width:100%">Save my seat</button>
+    </form>
+  </main>
+</Base>
+
+<script is:inline define:vars={{ consentText }}>
+  const f = document.getElementById("f");
+  const err = document.getElementById("err");
+  const params = new URLSearchParams(location.search);
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.textContent = "";
+    const d = Object.fromEntries(new FormData(f).entries());
+    const body = {
+      ...d,
+      sms_consent: !!d.sms_consent,
+      consent_text: consentText,
+      source: params.get("utm_source") || document.referrer || "direct",
+      family_id: params.get("fid") || "",
+      utm: Object.fromEntries([...params].filter(([k]) => k.startsWith("utm_"))),
+    };
+    const btn = f.querySelector("button");
+    btn.disabled = true;
+    const res = await fetch("/api/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const out = await res.json().catch(() => ({}));
+    btn.disabled = false;
+    if (!res.ok) { err.textContent = out.error || "Something went wrong. Try again."; return; }
+    location.href = out.registered_url;
+  });
+</script>

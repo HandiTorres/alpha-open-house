@@ -1,0 +1,38 @@
+---
+// D · Replay (/open-house/replay?t=). Opens only from our own follow-ups, so every view ties to a family.
+// Phase 3 finishes this page: chapters list, state-based main button and the Jelani card (Paper pages D and J).
+import Base from "../../layouts/Base.astro";
+import { registrationByToken, sessionById } from "../../lib/db";
+
+const t = Astro.url.searchParams.get("t") ?? "";
+const reg = await registrationByToken(t).catch(() => null);
+const session = reg ? await sessionById(reg.session_id) : null;
+const src = session?.recording_url ?? null;
+const chapters = session?.chapters ?? [];
+---
+<Base title="Open house recording · Alpha Sports Academy Online">
+  <main class="wrap narrow" style="max-width:900px">
+    <h1>We saved it for you.</h1>
+    {src ? (
+      <video id="v" src={src} controls playsinline preload="metadata" style="width:100%;border-radius:16px;background:#0b0b1a"></video>
+    ) : (
+      <p class="card">The recording is being processed. Check back in a little while.</p>
+    )}
+    {chapters.length > 0 && (
+      <ol class="card">
+        {chapters.map((c) => <li><a href="#" data-t={c.t_sec}>{c.title}</a></li>)}
+      </ol>
+    )}
+  </main>
+</Base>
+
+<script is:inline define:vars={{ t }}>
+  const v = document.getElementById("v");
+  document.querySelectorAll("[data-t]").forEach((a) =>
+    a.addEventListener("click", (e) => { e.preventDefault(); if (v) { v.currentTime = Number(a.dataset.t); v.play(); } }));
+  if (v) setInterval(() => {
+    if (v.paused || !v.duration) return;
+    fetch("/api/heartbeat", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ t, mode: "replay", video_sec: v.currentTime, duration_sec: v.duration }) });
+  }, 15000);
+</script>
