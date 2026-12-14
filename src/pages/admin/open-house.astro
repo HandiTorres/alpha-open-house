@@ -4,7 +4,9 @@ import Room from "../../layouts/Room.astro";
 import { env } from "../../lib/env";
 const k = Astro.url.searchParams.get("k") ?? Astro.url.searchParams.get("key") ?? "";
 let ok = false;
-try { ok = !!k && k === env.adminKey(); } catch { ok = false; }
+let keySet = true;
+try { ok = !!k && k === env.adminKey(); } catch { keySet = false; }
+if (!keySet) return new Response("ADMIN_KEY isn't set yet. Add it in Vercel (Settings > Environment Variables), redeploy, then open /admin/open-house?k=<that key>.", { status: 503, headers: { "content-type": "text/plain" } });
 if (!ok) return new Response("Not allowed.", { status: 401, headers: { "content-type": "text/plain" } });
 ---
 <Room title="Admin · Alpha Live" config={{ role: "admin", k }} media={false} />

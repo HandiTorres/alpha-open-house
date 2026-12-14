@@ -11,8 +11,16 @@ import { env } from "../../lib/env";
  *  drop_registration { registration_id }   (test sign-ups and banned: never counted, never emailed)
  */
 /** Admin reads: ?action=sessions | report&sid=<id>. Key in the x-admin-key header. */
+const keyOk = (request: Request) => {
+  try {
+    return request.headers.get("x-admin-key") === env.adminKey();
+  } catch {
+    return false; // ADMIN_KEY not set yet: nobody gets in
+  }
+};
+
 export const GET: APIRoute = async ({ request, url }) => {
-  if (request.headers.get("x-admin-key") !== env.adminKey()) return new Response(null, { status: 401 });
+  if (!keyOk(request)) return new Response(null, { status: 401 });
   const action = url.searchParams.get("action");
   if (action === "health") return json(await health());
   if (action === "sessions") {
@@ -33,7 +41,7 @@ export const GET: APIRoute = async ({ request, url }) => {
 };
 
 export const POST: APIRoute = async ({ request }) => {
-  if (request.headers.get("x-admin-key") !== env.adminKey()) return new Response(null, { status: 401 });
+  if (!keyOk(request)) return new Response(null, { status: 401 });
   const b = (await request.json().catch(() => ({}))) as Record<string, any>;
 
   if (b.action === "create_session") {
