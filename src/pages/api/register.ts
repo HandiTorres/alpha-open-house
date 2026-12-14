@@ -27,10 +27,10 @@ export const POST: APIRoute = async ({ request }) => {
   const consent = b.sms_consent === true && !!mobile;
 
   const [p] = (await sql()`
-    insert into registrants (email, parent_first, parent_last, student_first, grade, mobile,
+    insert into registrants (email, parent_first, parent_last, student_first, grade, sport, mobile,
                              sms_consent, sms_consent_at, sms_consent_text, family_id, source, utm)
     values (${email}, ${clean(b.parent_first)}, ${clean(b.parent_last)}, ${clean(b.student_first)},
-            ${clean(b.grade, 20)}, ${mobile}, ${consent}, ${consent ? new Date().toISOString() : null},
+            ${clean(b.grade, 20)}, ${clean(b.sport, 40) || null}, ${mobile}, ${consent}, ${consent ? new Date().toISOString() : null},
             ${consent ? clean(b.consent_text, 600) : null}, ${clean(b.family_id, 64) || null},
             ${clean(b.source, 80) || null}, ${JSON.stringify(b.utm ?? {})})
     on conflict (email) do update set
@@ -38,6 +38,7 @@ export const POST: APIRoute = async ({ request }) => {
       parent_last   = coalesce(nullif(excluded.parent_last, ''), registrants.parent_last),
       student_first = coalesce(nullif(excluded.student_first, ''), registrants.student_first),
       grade         = coalesce(nullif(excluded.grade, ''), registrants.grade),
+      sport         = coalesce(nullif(excluded.sport, ''), registrants.sport),
       mobile        = coalesce(excluded.mobile, registrants.mobile),
       sms_consent   = registrants.sms_consent or excluded.sms_consent,
       sms_consent_at = coalesce(registrants.sms_consent_at, excluded.sms_consent_at),

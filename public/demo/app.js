@@ -375,7 +375,7 @@
     if (tab === "chat") body = chatTab(role);
     const lateList = inRoom().filter((v) => v.late);
     const center = role === "host"
-      ? `<div class="tiny muted" style="margin-bottom:6px">WHAT PARENTS SEE${S.status === "backstage" ? " · the lobby videos until you go live" : ""}</div>${stage("host")}
+      ? `<div class="tiny muted" style="margin-bottom:6px">WHAT PARENTS SEE${S.status === "backstage" ? " · the lobby until you go live" : ""}</div>${stage("host")}
         <div class="ctrls">
           <button class="cbtn ${S.mic ? "" : "off"}" data-act="toggle" data-k="mic"><span class="i">${S.mic ? "🎙️" : "🔇"}</span>${S.mic ? "Mute" : "Unmute"}</button>
           <button class="cbtn ${S.cam ? "" : "off"}" data-act="toggle" data-k="cam"><span class="i">📷</span>${S.cam ? "Stop video" : "Start video"}</button>
