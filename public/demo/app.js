@@ -54,8 +54,10 @@
   const scene = () => D.deck[S.scene] || D.deck[0];
   const hostName = () => (LIVE ? S.hostName || "Your host" : D.host.name);
   const hostInitials = () => (LIVE ? initials(hostName()) : D.host.initials);
-  const startTime = () => (LIVE ? new Date(S.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : "6:30 pm Central");
-  const whenLine = (ms) => new Date(ms).toLocaleString("en-US", { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+  // Times read the same everywhere (sign-up page, emails, room): Central, like "Wednesday, Dec 16 at 6:30 pm Central".
+  const ctTime = (ms) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" }).toLowerCase().replace(":00", "");
+  const startTime = () => (LIVE ? `${ctTime(S.startsAt)} Central` : "6:30 pm Central");
+  const whenLine = (ms) => `${new Date(ms).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/Chicago" })} at ${ctTime(ms)} Central`;
   const groupCount = (q) => 1 + S.questions.filter((x) => x.dupOf === q.id).length;
 
   // ---------- demo bar ----------

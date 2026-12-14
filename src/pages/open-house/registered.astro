@@ -1,26 +1,60 @@
 ---
-// C · You're registered. Paper page C has the final copy, the 45-second host video and the "Before [day]" list.
+// C · You're registered. Layout and copy from Paper page "2 · The pages (phone)" > C · You're registered.
+// Left out until confirmed: the Jelani card ("[Arpan to confirm]") and the texting number.
 import Base from "../../layouts/Base.astro";
 import { registrationByToken, sessionById } from "../../lib/db";
 import { whenLine } from "../../lib/events";
+import { env } from "../../lib/env";
 
 const t = Astro.url.searchParams.get("t") ?? "";
 const reg = await registrationByToken(t).catch(() => null);
 const session = reg ? await sessionById(reg.session_id) : null;
 if (!reg || !session) return Astro.redirect("/open-house");
 const joinPath = `/open-house/live/${session.id}?t=${t}`;
+const joinUrl = `${env.siteUrl()}${joinPath}`;
+const start = new Date(session.starts_at);
+const end = new Date(start.getTime() + (session.duration_min || 45) * 60000);
+const z = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+const title = "Alpha Sports Academy Online: live open house";
+const details = `Your personal link: ${joinUrl}`;
+const google = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${z(start)}/${z(end)}&details=${encodeURIComponent(details)}`;
+const outlook = `https://outlook.live.com/calendar/0/deeplink/compose?subject=${encodeURIComponent(title)}&startdt=${start.toISOString()}&enddt=${end.toISOString()}&body=${encodeURIComponent(details)}`;
+const day = start.toLocaleDateString("en-US", { weekday: "long", timeZone: "America/Chicago" });
 ---
-<Base title="You're registered · Alpha Sports open house">
-  <main class="wrap narrow">
-    <h1>You're set{reg.parent_first ? `, ${reg.parent_first}` : ""}.</h1>
-    <div class="card">
-      <p style="font-size:20px;font-weight:600;margin:0 0 6px">{whenLine(session.starts_at)}</p>
-      <p class="muted">We'll email you the day before and an hour before. Your link is personal, so it takes you straight in.</p>
-      <div class="row" style="margin-top:16px;flex-wrap:wrap">
-        <a class="btn" href={`/api/ics?t=${t}`}>Add to calendar</a>
-        <a class="btn ghost" href={joinPath}>Open my link</a>
-      </div>
+<Base title="You're registered · Alpha Sports Academy Online">
+  <main class="reg">
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="#16A34A" /><path d="M13 22.5L19 28.5L31 16" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    <h1>You're in{reg.parent_first ? `, ${reg.parent_first}` : ""}.</h1>
+    <p class="lede">{whenLine(session.starts_at)}. Live for {session.duration_min || 45} minutes. Your link is in your email.</p>
+    <div class="cal">
+      <a href={google} target="_blank" rel="noopener">Google</a>
+      <a href={`/api/ics?t=${t}`}>Apple</a>
+      <a href={outlook} target="_blank" rel="noopener">Outlook</a>
     </div>
-    <!-- TODO(phase 1, copy): host video (45 s), the "Before [day]" list and the Jelani card from Paper page C -->
+    <p class="hint">Add to your calendar</p>
+    <a class="join" href={joinPath}>Open my link</a>
+
+    <h2>Before {day}</h2>
+    <ol>
+      <li><span>1</span>Add the session to your calendar (buttons above).</li>
+      <li><span>2</span>Nothing to bring. We look at an example week during the session, so you don't need your schedule in front of you.</li>
+      <li><span>3</span>Send us your questions ahead of time: reply to your confirmation email.</li>
+      <li><span>4</span>Forward your confirmation email to anyone else in the decision.</li>
+    </ol>
+    <p class="foot">Questions? Reply to any of our emails and a person answers.</p>
   </main>
 </Base>
+<style>
+  .reg { max-width: 440px; margin: 0 auto; padding: 30px 22px 40px; }
+  .reg h1 { font: 800 34px/39px "Plus Jakarta Sans", system-ui; letter-spacing: -0.03em; margin: 12px 0 10px; }
+  .lede { font-size: 16px; line-height: 25px; color: #475569; margin: 0 0 14px; }
+  .cal { display: flex; gap: 8px; }
+  .cal a { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 42px; border: 1.5px solid #0000ef; border-radius: 999px; color: #0000ef; font-weight: 700; font-size: 13.5px; text-decoration: none; }
+  .hint { text-align: center; color: #64748b; font-size: 12.5px; margin: 8px 0 14px; }
+  .join { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 999px; background: #0b0b1a; color: #fff; font-weight: 700; text-decoration: none; }
+  .reg h2 { font: 800 22px/27px "Plus Jakarta Sans", system-ui; letter-spacing: -0.02em; margin: 30px 0 12px; }
+  .reg ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .reg li { display: flex; gap: 10px; font-size: 15px; line-height: 23px; }
+  .reg li span { flex-shrink: 0; width: 18px; font: 700 12px/23px "Geist Mono", ui-monospace, monospace; color: #0000ef; }
+  .foot { text-align: center; font-size: 14.5px; margin-top: 30px; }
+</style>

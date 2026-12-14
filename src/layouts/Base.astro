@@ -13,15 +13,21 @@ const { title, description = "A live look at Alpha Sports Academy Online, with t
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500;700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" />
   </head>
   <body>
+    <!-- Site header from Paper ("Alpha Sports open house: pages and flow for Arpan (Dec 3)"): logo, divider, SPORTS ONLINE -->
+    <header class="site-head"><a href="/open-house" aria-label="Alpha Sports Academy Online"><img src="/alpha-logo.svg" alt="Alpha" width="88" height="30" /></a><span class="vr"></span><span class="brandline">SPORTS ONLINE</span></header>
     <slot />
   </body>
 </html>
 
 <style is:global>
-  :root { --ground: #f8f8f8; --ink: #0b0b1a; --muted: #55556a; --accent: #0000ef; --line: #e4e4ec; --card: #fff; }
+  :root { --ground: #fff; --ink: #0b0b1a; --muted: #475569; --accent: #0000ef; --line: #e2e8f0; --card: #fff; }
+  .site-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid #f1f5f9; background: #fff; }
+  .site-head img { display: block; }
+  .site-head .vr { width: 1px; height: 22px; background: #e2e8f0; }
+  .site-head .brandline { font: 800 10px "Plus Jakarta Sans", system-ui; letter-spacing: .08em; color: #0000ef; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.55 Inter, system-ui, sans-serif; }
   h1, h2, h3 { font-family: "Plus Jakarta Sans", Inter, sans-serif; font-weight: 800; line-height: 1.15; margin: 0 0 0.5em; }
