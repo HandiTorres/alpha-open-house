@@ -4,11 +4,11 @@
 
 export type LobbyItem = { title: string; url: string };
 
-// Starting list, both found on YouTube Dec 14 2026. Confirm with Arpan that each one is Alpha's own
-// video and fine to show before swapping in the team's own footage.
+// Starting list: the one video found so far on Alpha School's own YouTube channel with parents,
+// students and coaches (checked in the embed Dec 14 2026). Add the team's own footage in admin.
+// Only Alpha's own channels: a Dec 14 check found a look-alike video from another creator.
 export const DEFAULT_LOBBY: LobbyItem[] = [
   { title: "Why families choose Texas Sports Academy", url: "https://www.youtube.com/watch?v=mJeF2lyv_OM" },
-  { title: "How 2-hour school days prepare kids", url: "https://www.youtube.com/watch?v=dGoAVlpWy5A" },
 ];
 
 const YT = /^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)[\w-]{11}/;
