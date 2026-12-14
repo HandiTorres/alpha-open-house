@@ -155,7 +155,7 @@
   function stage(role) {
     const sc = scene();
     const waitingView = role === "viewer" && (S.status === "backstage" || S.status === "ended");
-    const lay = (S.layout === "cam" && !waitingView ? "cam-only" : S.layout === "slides" ? "slides-only" : "") + (!waitingView && !S.sharing && /^(poll|try-)/.test(sc.kind) ? " has-scene" : "");
+    const lay = (S.layout === "cam" && !waitingView ? "cam-only" : S.layout === "slides" ? "slides-only" : "") + (!waitingView && !S.sharing && /^(poll|try-)/.test(sc.kind) ? " has-scene" : "") + (!waitingView && !S.sharing && sc.img ? " has-img" : "");
     let inner = "";
     if (S.status === "backstage" && role === "viewer") {
       // Paper: "5 · The live room" > L2 Lobby. Videos loop in a layer that survives re-renders (see lobbySync).
@@ -180,6 +180,8 @@
 
   function sceneHtml(sc, role) {
     const st = local.scene;
+    // Real slides from the Google Slides deck, exported as images (data.js deck[].img).
+    if (sc.kind === "slide" && sc.img) return `<div class="slide img"><img src="${ASSET}deck/${esc(sc.img)}" alt="${esc(sc.h)}" decoding="async" /></div>`;
     if (sc.kind === "slide") {
       return `<div class="slide"><div class="sk">${esc(sc.k)}</div><h2>${esc(sc.h)}</h2>${sc.big ? `<div class="big">${esc(sc.big)}</div>` : ""}${sc.b ? `<div class="body">${esc(sc.b)}</div>` : ""}
         ${sc.pts ? `<div class="pts">${sc.pts.map((p) => `<div><b>${esc(p[0])}</b>${esc(p[1])}</div>`).join("")}</div>` : ""}</div>`;
@@ -293,7 +295,7 @@
     return `<div class="ros"><div class="hd"><b>Run of show</b><div class="tiny muted">Click to jump · ← → keys</div></div><div class="list">${D.deck.map((d, i) => {
       const head = d.sec !== last ? `<div class="sec">${esc(d.sec)}</div>` : ""; last = d.sec;
       const ico = { slide: "▭", poll: "📊", "try-mastery": "👆", "try-week": "👆", "try-screen": "👆", demo: "🖥️", clip: "▶" }[d.kind];
-      return `${head}<button class="it ${i === S.scene ? "on" : ""}" data-act="go" data-i="${i}"><span>${ico}</span><span>${esc(d.k)}</span><span class="n">${d.t}</span></button>`;
+      return `${head}<button class="it ${i === S.scene ? "on" : ""}" data-act="go" data-i="${i}"><span>${ico}</span><span>${esc(d.optional ? d.h : d.k || d.h)}${d.optional ? ' <span class="tiny muted">optional</span>' : ""}</span><span class="n">${d.t}</span></button>`;
     }).join("")}</div></div>`;
   }
 
@@ -382,9 +384,9 @@
           <button class="cbtn on" data-act="go" data-i="${Math.min(D.deck.length - 1, S.scene + 1)}"><span class="i">▶</span>Next</button>
           <button class="cbtn ${S.qPaused ? "off" : ""}" data-act="toggle" data-k="qPaused"><span class="i">⏸</span>${S.qPaused ? "Q&A paused" : "Pause Q&A"}</button>
         </div>
-        <div class="notes"><b>Notes · ${esc(sc.k)}</b> <span class="tiny muted">(planned ${sc.t})</span><div style="margin-top:4px">${esc(sc.notes)}</div>${D.deck[S.scene + 1] ? `<div class="tiny muted" style="margin-top:8px">Next: ${esc(D.deck[S.scene + 1].k)} · ${esc(D.deck[S.scene + 1].h)}</div>` : ""}</div>
+        <div class="notes"><b>Notes · ${esc(sc.k || sc.h)}</b> <span class="tiny muted">(planned ${sc.t})</span><div style="margin-top:4px">${esc(sc.notes)}</div>${D.deck[S.scene + 1] ? `<div class="tiny muted" style="margin-top:8px">Next: ${esc([D.deck[S.scene + 1].k, D.deck[S.scene + 1].h].filter(Boolean).join(" · "))}</div>` : ""}</div>
         ${pushRow()}${pulse()}`
-      : `<div class="tiny muted" style="margin-bottom:6px">WHAT PARENTS SEE · ${esc(sc.k)}</div>${stage("mod")}${pushRow()}${pulse()}
+      : `<div class="tiny muted" style="margin-bottom:6px">WHAT PARENTS SEE · ${esc(sc.k || sc.h)}</div>${stage("mod")}${pushRow()}${pulse()}
         <div class="card" style="margin-top:12px;padding:14px"><b>Joined late (${lateList.length})</b><div class="small muted" style="margin:4px 0 8px">They missed the start. The replay link goes to them automatically; a quick "welcome, we're on ${esc(sc.sec.toLowerCase())}" in text helps.</div>${lateList.slice(0, 8).map((v) => `<span class="tag" style="margin:2px">${esc(v.name)} · ${esc(v.grade)}</span>`).join("") || `<span class="small muted">None yet.</span>`}</div>`;
     return `${sbar(role)}<div class="studio ${role === "mod" ? "mod" : ""}">${ros()}<section>${center}</section>
       <aside class="side" style="top:96px;height:calc(100vh - 110px)"><div class="tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-act="stab" data-role="${role}" data-k="${k}">${l}</button>`).join("")}</div><div class="body">${body}</div></aside></div>`;
@@ -531,6 +533,9 @@
     const tg = (k, l, d) => `<label class="row between" style="padding:12px 0;border-bottom:1px solid #f0f0f5;cursor:pointer"><span><b>${l}</b><div class="small muted">${d}</div></span><input type="checkbox" style="width:auto" data-act="setting" data-k="${k}" ${st[k] ? "checked" : ""}/></label>`;
     return `<div class="row between wrap-it"><h2>Settings</h2>${LIVE ? sessionPicker() : ""}</div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
       <div class="card"><h3>In the room</h3>${tg("seen", "Show 👀 seen to parents", "On as a test. Turn it off if parents start watching their question status instead of the session.")}${tg("thumbs", "Thumbs up", "The only reaction. No emoji bar.")}${tg("hands", "Raise hand", "Lets a parent ask out loud if the host invites them on stage.")}${tg("answeredPublic", "Show typed answers to everyone", "Only answers the moderator marks for everyone. Names are never shown.")}</div>
+      <div class="card"><h3>Replay video</h3><p class="small muted">What families get in the follow-up emails ("watch the recording"). The room's own recording lands here automatically once recording storage is set. Until then, paste a YouTube link (unlisted is fine) or an .mp4 link.</p>
+        <input id="replayurl" data-keep="replayurl" placeholder="https://youtu.be/..." value="${esc(LIVE ? local.admin.report?.replayUrl || "" : S.replayUrl || "")}" />
+        <button class="btn sm" style="margin-top:10px" data-act="saveReplay">Save replay link</button></div>
       <div class="card"><h3>Lobby videos</h3><p class="small muted">Parents who join early watch these on a loop until you go live. They start muted and can tap for sound. One per line: Title | link. YouTube links or links to .mp4 files.</p>
         <textarea id="lobbytxt" data-keep="lobbytxt" rows="5" style="font-size:13px" placeholder="Students training | https://...mp4">${esc((LIVE ? local.admin.report?.lobby || [] : lobbyItems()).map((x) => (x.title ? x.title + " | " : "") + x.url).join("\n"))}</textarea>
         <button class="btn sm" style="margin-top:10px" data-act="saveLobby">Save lobby videos</button></div>
@@ -636,6 +641,7 @@
       if (old && old.srcObject === stream) { el.replaceWith(old); old.play().catch(() => {}); } else el.srcObject = stream;
     }
     lobbySync();
+    const nx = D.deck[(S.scene ?? 0) + 1]; if (nx?.img) { const im = new Image(); im.src = `${ASSET}deck/${nx.img}`; }
     demobar();
   }
 
@@ -716,6 +722,7 @@
     chat: (el) => { const b = document.getElementById("chatbox"); const t = b.value.trim(); if (!t) return; b.value = ""; act((s) => s.chat.push({ from: el.dataset.role, text: t, at: Date.now() })); },
     atab: (el) => { local.adminTab = el.dataset.k; render(); },
     setting: (el) => act((s) => { s.settings[el.dataset.k] = el.checked; }),
+    saveReplay: () => { const v = document.getElementById("replayurl")?.value.trim() || ""; act((s) => { s.replayUrl = v; }); toast(v ? "Replay link saved." : "Replay link cleared."); },
     saveLobby: () => {
       const text = document.getElementById("lobbytxt")?.value || "";
       const items = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const b = l.lastIndexOf("|"); return { title: b >= 0 ? l.slice(0, b).trim() : "", url: (b >= 0 ? l.slice(b + 1) : l).trim() }; }).filter((x) => /^https:\/\//.test(x.url));
@@ -891,7 +898,7 @@
     vote: (el) => { S.votes = { ...S.votes, [S.me.id]: +el.dataset.i }; render(); send({ action: "vote", i: +el.dataset.i }); },
     goLive: () => send({ action: "golive" }),
     end: () => { if (Date.now() - local.endArm < 3000) { local.endArm = 0; send({ action: "end" }); lk?.localParticipant?.setScreenShareEnabled(false).catch(() => {}); } else { local.endArm = Date.now(); render(); setTimeout(render, 3100); } },
-    go: (el) => { const i = +el.dataset.i; S.scene = i; S.sharing = false; render(); send({ action: "scene", i, title: D.deck[i]?.k }); },
+    go: (el) => { const i = +el.dataset.i; S.scene = i; S.sharing = false; render(); send({ action: "scene", i, title: D.deck[i]?.h || D.deck[i]?.k }); },
     toggle: async (el) => {
       const k = el.dataset.k; const v = !S[k]; S[k] = v; render();
       if (k === "rec") return send({ action: "rec", value: v });
@@ -924,6 +931,11 @@
     moveQ: (el) => send({ action: "q", id: el.dataset.id, op: "move", d: +el.dataset.d }),
     pctl: (el) => { local.menu = null; render(); send({ action: "person", id: el.dataset.id, op: el.dataset.k }); },
     chat: () => { const b = document.getElementById("chatbox"); const text = b.value.trim(); if (!text) return; b.value = ""; send({ action: "chat", text }); },
+    saveReplay: async () => {
+      const j = await adminPost({ action: "replay_link", sid: local.admin.sid, url: document.getElementById("replayurl")?.value || "" });
+      if (j.error) return toast(j.error);
+      toast(j.url ? "Replay link saved. The follow-up emails point to it." : "Replay link cleared."); adminLoad(local.admin.sid);
+    },
     saveLobby: async () => {
       const j = await adminPost({ action: "lobby", sid: local.admin.sid, text: document.getElementById("lobbytxt")?.value || "" });
       if (j.error) return toast(j.error);

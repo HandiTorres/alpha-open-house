@@ -13,6 +13,8 @@
  */
 import { sql } from "./db";
 import { env } from "./env";
+import { whenLine, sessionVars } from "./when";
+export { whenLine, sessionVars };
 
 export type EventName =
   | "open_house.registered"
@@ -29,6 +31,26 @@ export interface OutEvent {
   registrationId?: string;
   sessionId?: string;
   payload: Record<string, string | number | boolean | null>;
+  /** Fills the Resend contact first, so emails can use contact.first_name and contact.grade. */
+  contact?: { firstName?: string | null; lastName?: string | null; properties?: Record<string, string | null | undefined> };
+}
+
+/**
+ * The variable names the Resend automations read (checked against the live automations Dec 14 2026):
+ * E1 sign-up: event.session_when, event.join_url, event.calendar_url, event.session_date
+ * E3/E3b reminders: event.join_url, event.session_time
+ * E4 came live, E7 missed: event.replay_url, event.shadow_url, event.test_url, event.call_url,
+ *   event.next_session_url, event.next_session_when, event.attendance, event.session_date
+ */
+
+/** The three next-step links, only the ones that are set (unset ones fall back to the template's default). */
+export function ctaVars(): Record<string, string> {
+  const c = env.ctaUrls();
+  const out: Record<string, string> = {};
+  if (c.shadow) out.shadow_url = c.shadow;
+  if (c.test) out.test_url = c.test;
+  if (c.call) out.call_url = c.call;
+  return out;
 }
 
 /** Queue then send. Returns false when this event was already sent for this registration. */
@@ -49,9 +71,21 @@ export async function deliver(id: number, e: OutEvent) {
   await sql()`update events_out set resend_status = ${resend}, posthog_status = ${posthog} where id = ${id}`;
 }
 
+async function upsertContact(key: string, e: OutEvent) {
+  if (!e.contact) return;
+  const props = Object.fromEntries(Object.entries(e.contact.properties ?? {}).filter(([, v]) => v != null && v !== ""));
+  const body = JSON.stringify({ email: e.email, first_name: e.contact.firstName || undefined, last_name: e.contact.lastName || undefined, properties: props });
+  const headers = { authorization: `Bearer ${key}`, "content-type": "application/json" };
+  try {
+    const res = await fetch("https://api.resend.com/contacts", { method: "POST", headers, body });
+    if (!res.ok) await fetch(`https://api.resend.com/contacts/${encodeURIComponent(e.email)}`, { method: "PATCH", headers, body });
+  } catch { /* the event still goes out; the template falls back to "there" and "athlete" */ }
+}
+
 async function toResend(e: OutEvent): Promise<string> {
   const key = env.resendKey();
   if (!key) return "skipped: no RESEND_API_KEY";
+  await upsertContact(key, e);
   try {
     const res = await fetch("https://api.resend.com/events/send", {
       method: "POST",
@@ -85,13 +119,3 @@ async function toPostHog(e: OutEvent): Promise<string> {
 }
 
 /** "Wednesday, Dec 16 at 6:30 pm Central": the when line every email and page uses. */
-export function whenLine(startsAt: string | Date, timeZone = "America/Chicago"): string {
-  const d = new Date(startsAt);
-  const day = d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone });
-  const time = d
-    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone })
-    .toLowerCase()
-    .replace(":00", "");
-  const zone = timeZone === "America/Chicago" ? "Central" : timeZone;
-  return `${day} at ${time} ${zone}`;
-}

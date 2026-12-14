@@ -86,6 +86,7 @@ export async function sessionReport(s: SessionRow) {
     readout: s.status === "ended" ? (s as any).readout ?? null : null,
     settings: { seen: true, thumbs: true, hands: true, answeredPublic: true, ...((s as any).room_state?.settings ?? {}) },
     lobby: lobbyFor((s as any).room_state),
+    replayUrl: (s as any).recording_url ?? null,
     families: families.map((f) => {
       const cl = String(f.clicks ?? "");
       const next = cl.includes("shadow") ? "Shadow day booked" : cl.includes("test") ? "Placement test started" : cl.includes("call") ? "Admissions call"

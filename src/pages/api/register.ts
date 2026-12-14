@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { sql, sessionById } from "../../lib/db";
-import { emit, whenLine } from "../../lib/events";
+import { emit, whenLine, sessionVars } from "../../lib/events";
 import { env } from "../../lib/env";
 
 const clean = (v: unknown, max = 120) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -43,11 +43,13 @@ export const POST: APIRoute = async ({ request }) => {
       sms_consent_at = coalesce(registrants.sms_consent_at, excluded.sms_consent_at),
       sms_consent_text = coalesce(registrants.sms_consent_text, excluded.sms_consent_text),
       family_id     = coalesce(registrants.family_id, excluded.family_id)
-    returning id, parent_first, student_first, grade`) as {
+    returning id, parent_first, parent_last, student_first, grade, sport`) as {
     id: string;
     parent_first: string;
     student_first: string;
     grade: string;
+    parent_last: string | null;
+    sport: string | null;
   }[];
 
   // Re-registering resets the state to registered (decided Dec 4).
@@ -73,7 +75,12 @@ export const POST: APIRoute = async ({ request }) => {
       first_name: p.parent_first || "",
       athlete_first_name: p.student_first || "your athlete",
       grade: p.grade || "athlete",
+      // names the Resend automations read
+      ...sessionVars(session.starts_at),
+      join_url: joinUrl,
+      calendar_url: `${base}/api/ics?t=${r.join_token}`,
     },
+    contact: { firstName: p.parent_first, lastName: p.parent_last, properties: { grade: p.grade, sport: p.sport, athlete_first_name: p.student_first, source: "open_house" } },
   });
 
   return json({ ok: true, token: r.join_token, join_url: joinUrl, registered_url: `/open-house/registered?t=${r.join_token}` });

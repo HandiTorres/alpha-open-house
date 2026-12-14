@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { sql } from "../../../lib/db";
-import { emit, whenLine } from "../../../lib/events";
+import { emit, whenLine, sessionVars } from "../../../lib/events";
 import { env } from "../../../lib/env";
 
 /**
@@ -43,6 +43,8 @@ export const GET: APIRoute = async ({ request }) => {
           session_id: r.session_id,
           when_line: whenLine(r.starts_at),
           join_link: `${env.siteUrl()}/open-house/live/${r.session_id}?t=${r.join_token}`,
+          join_url: `${env.siteUrl()}/open-house/live/${r.session_id}?t=${r.join_token}`,
+          ...sessionVars(r.starts_at),
           athlete_first_name: r.student_first || "your athlete",
           grade: r.grade || "athlete",
         },

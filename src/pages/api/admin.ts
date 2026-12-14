@@ -71,6 +71,14 @@ export const POST: APIRoute = async ({ request }) => {
       return json({ error: String(e).slice(0, 300) }, 500);
     }
   }
+  if (b.action === "replay_link") {
+    // The replay families get in E4/E7: a YouTube link (unlisted is fine) or an .mp4. Empty clears it.
+    if (!b.sid) return json({ error: "Pick a session first." }, 400);
+    const url = String(b.url ?? "").trim();
+    if (url && !/^https:\/\/\S+$/.test(url)) return json({ error: "Paste a full https link." }, 400);
+    await sql()`update sessions set recording_url = ${url || null} where id = ${b.sid}`;
+    return json({ ok: true, url: url || null });
+  }
   if (b.action === "lobby") {
     if (!b.sid) return json({ error: "Pick a session first." }, 400);
     const { items, skipped } = parseLobby(String(b.text ?? ""));

@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { sql, type SessionRow } from "../../../lib/db";
 import { classify, passDue, eventForState, jelaniUnlocked, watchedOpenHouse, type AttendanceState } from "../../../lib/attendance";
-import { emit, deliver, whenLine, type OutEvent } from "../../../lib/events";
+import { emit, deliver, whenLine, sessionVars, ctaVars, type OutEvent } from "../../../lib/events";
 import { env } from "../../../lib/env";
 import { chaptersFor, sessionReadout } from "../../../lib/ai";
 
@@ -34,13 +34,14 @@ export const GET: APIRoute = async ({ request }) => {
     const liveLengthSec = Math.max(60, (new Date(s.ended_at!).getTime() - new Date(s.went_live_at ?? s.starts_at).getTime()) / 1000);
 
     const regs = (await sql()`
-      select r.id, r.state, r.replay_max_pct, p.email, p.id as registrant_id, p.test_finished_at, p.jelani_unlocked_at,
+      select r.id, r.state, r.replay_max_pct, r.join_token, p.email, p.id as registrant_id, p.test_finished_at, p.jelani_unlocked_at,
              coalesce(array_agg(t.t_sec) filter (where t.t_sec is not null), '{}') as ticks
       from registrations r join registrants p on p.id = r.registrant_id
       left join presence_ticks t on t.registration_id = r.id
       where r.session_id = ${s.id}
       group by r.id, p.id`) as {
       id: string;
+      join_token: string;
       state: AttendanceState;
       replay_max_pct: number;
       email: string;
@@ -83,6 +84,14 @@ export const GET: APIRoute = async ({ request }) => {
               percent_watched: r.replay_max_pct,
               next_when_line: next[0] ? whenLine(next[0].starts_at) : "",
               next_link: next[0] ? `${env.siteUrl()}/open-house?session=${next[0].id}` : `${env.siteUrl()}/open-house/watch`,
+              // names the Resend automations read
+              session_date: sessionVars(s.starts_at).session_date,
+              replay_url: `${env.siteUrl()}/open-house/replay?t=${r.join_token}`,
+              listen_url: `${env.siteUrl()}/open-house/replay?t=${r.join_token}#listen`,
+              summary_url: `${env.siteUrl()}/open-house/replay?t=${r.join_token}#chapters`,
+              next_session_when: next[0] ? whenLine(next[0].starts_at) : "",
+              next_session_url: next[0] ? `${env.siteUrl()}/open-house?session=${next[0].id}` : `${env.siteUrl()}/open-house`,
+              ...ctaVars(),
             },
           });
         }

@@ -1,38 +1,100 @@
 ---
-// D · Replay (/open-house/replay?t=). Opens only from our own follow-ups, so every view ties to a family.
-// Phase 3 finishes this page: chapters list, state-based main button and the Jelani card (Paper pages D and J).
+// D · Replay (/open-house/replay?t=). Opens only from our own follow-up emails (E4, E7), so every view ties to a family.
+// The video is the session's recording: LiveKit's recording when storage is set, or a link the team pastes in admin
+// (Admin > Sessions > Replay video: a YouTube link, unlisted is fine, or an .mp4). Watch, listen and chapters, then the next step.
 import Base from "../../layouts/Base.astro";
 import { registrationByToken, sessionById } from "../../lib/db";
-
+import { env } from "../../lib/env";
 const t = Astro.url.searchParams.get("t") ?? "";
 const reg = await registrationByToken(t).catch(() => null);
 const session = reg ? await sessionById(reg.session_id) : null;
 const src = session?.recording_url ?? null;
+const yt = src?.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/)?.[1] ?? null;
 const chapters = session?.chapters ?? [];
+const cta = env.ctaUrls();
+const first = reg?.parent_first || "";
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 ---
 <Base title="Open house recording · Alpha Sports Academy Online">
   <main class="wrap narrow" style="max-width:900px">
-    <h1>We saved it for you.</h1>
-    {src ? (
-      <video id="v" src={src} controls playsinline preload="metadata" style="width:100%;border-radius:16px;background:#0b0b1a"></video>
-    ) : (
-      <p class="card">The recording is being processed. Check back in a little while.</p>
+    <p class="eyebrow">Alpha Sports Academy Online · open house</p>
+    <h1>{first ? `${first}, here's the full open house.` : "Here's the full open house."}</h1>
+    {!reg && <p class="card">This link didn't open a recording. Use the link in your email, or reply to it and we'll send a new one.</p>}
+    {reg && !src && <p class="card">The recording is being processed. Check back in a little while: this same link will play it.</p>}
+    {yt && (
+      <div style="position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#0b0b1a">
+        <iframe id="yt" src={`https://www.youtube-nocookie.com/embed/${yt}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1`} title="Open house recording"
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
+      </div>
     )}
+    {src && !yt && <video id="v" src={src} controls playsinline preload="metadata" style="width:100%;border-radius:16px;background:#0b0b1a"></video>}
+
+    {src && (
+      <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 8px">
+        {!yt && <a class="btn ghost" href="#listen">Listen instead</a>}
+        {chapters.length > 0 && <a class="btn ghost" href="#chapters">Jump to a part</a>}
+      </div>
+    )}
+
+    {src && !yt && (
+      <section id="listen" class="card">
+        <h2 style="margin-top:0">Listen on the way to practice</h2>
+        <audio src={src} controls preload="none" style="width:100%"></audio>
+      </section>
+    )}
+
     {chapters.length > 0 && (
-      <ol class="card">
-        {chapters.map((c) => <li><a href="#" data-t={c.t_sec}>{c.title}</a></li>)}
-      </ol>
+      <section id="chapters" class="card">
+        <h2 style="margin-top:0">What we covered</h2>
+        <ol style="padding-left:20px;margin:0">
+          {chapters.map((c) => <li style="margin:6px 0"><a href="#" data-t={c.t_sec}>{c.title}</a> <span style="color:#64748b">{fmt(c.t_sec)}</span></li>)}
+        </ol>
+      </section>
+    )}
+
+    {reg && (cta.shadow || cta.call) && (
+      <section class="card" style="background:#0b0b1a;color:#fff">
+        <p class="eyebrow" style="color:#7da2ff;margin-top:0">The next step, when it looks like a fit</p>
+        <h2 style="margin-top:4px;color:#fff">Let your athlete try a real school day with us, from home.</h2>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+          {cta.shadow && <a class="btn" href={cta.shadow} data-cta="shadow">Book a shadow day</a>}
+          {cta.call && <a class="btn ghost" style="color:#fff;border-color:#fff" href={cta.call} data-cta="call">Talk to a person first</a>}
+        </div>
+      </section>
     )}
   </main>
 </Base>
-
 <script is:inline define:vars={{ t }}>
   const v = document.getElementById("v");
+  const yt = document.getElementById("yt");
+  const beat = (sec, dur) => fetch("/api/heartbeat", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ t, mode: "replay", video_sec: sec, duration_sec: dur }) }).catch(() => {});
+  const ytCmd = (func, args = []) => yt?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
   document.querySelectorAll("[data-t]").forEach((a) =>
-    a.addEventListener("click", (e) => { e.preventDefault(); if (v) { v.currentTime = Number(a.dataset.t); v.play(); } }));
-  if (v) setInterval(() => {
-    if (v.paused || !v.duration) return;
-    fetch("/api/heartbeat", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ t, mode: "replay", video_sec: v.currentTime, duration_sec: v.duration }) });
-  }, 15000);
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      const s = Number(a.dataset.t);
+      if (v) { v.currentTime = s; v.play(); v.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      if (yt) { ytCmd("seekTo", [s, true]); ytCmd("playVideo"); yt.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    }));
+  if (v) setInterval(() => { if (!v.paused && v.duration) beat(v.currentTime, v.duration); }, 15000);
+  // YouTube: listen for the player's time, and send the same heartbeat while it plays.
+  if (yt) {
+    let now = 0, dur = 0, playing = false;
+    yt.addEventListener("load", () => yt.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1 }), "*"));
+    window.addEventListener("message", (e) => {
+      if (e.source !== yt.contentWindow) return;
+      let d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return; }
+      const i = d?.info;
+      if (d?.event === "infoDelivery" && i) { if (i.currentTime != null) now = i.currentTime; if (i.duration) dur = i.duration; if (i.playerState != null) playing = i.playerState === 1; }
+      if (d?.event === "onStateChange") playing = d.info === 1;
+    });
+    setInterval(() => { if (playing && dur) beat(now, dur); }, 15000);
+  }
+  document.querySelectorAll("[data-cta]").forEach((a) => a.addEventListener("click", () =>
+    navigator.sendBeacon?.("/api/heartbeat", new Blob([JSON.stringify({ t, mode: "replay", cta: a.dataset.cta })], { type: "application/json" }))));
 </script>
+<style>
+  .eyebrow { font: 700 11px/1.4 "Geist Mono", ui-monospace, Menlo, monospace; letter-spacing: .06em; text-transform: uppercase; color: #64748b; margin: 0 0 6px; }
+  main .card { margin-top: 16px; }
+</style>
