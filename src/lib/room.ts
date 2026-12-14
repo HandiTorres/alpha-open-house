@@ -10,6 +10,7 @@
  *   host, mod -> see everything: people, every question with the family's context, backstage chat
  */
 import { sql, sessionById, liveSecond, type SessionRow } from "./db";
+import { lobbyFor } from "./lobby";
 import { broadcast, setCanSpeak, muteParent, removeParent, startRecording, stopRecording } from "./livekit";
 import { triageQuestion } from "./ai";
 
@@ -102,7 +103,7 @@ export async function snapshot(w: Who) {
     startsAt: new Date(s.starts_at).getTime(), liveAt, endedAt: s.ended_at ? new Date(s.ended_at).getTime() : null,
     scene: st.scene, layout: st.layout, mic: st.mic, cam: st.cam, sharing: st.sharing, rec: st.rec, locked: st.locked,
     qPaused: st.qPaused, cta: st.cta, spotlight: st.spotlight, pushed: st.pushed, settings: st.settings,
-    thumbs: s.thumbs, panelOpens, sim: false, seq: 1, serverNow: Date.now(),
+    thumbs: s.thumbs, panelOpens, lobby: lobbyFor(s.room_state), sim: false, seq: 1, serverNow: Date.now(),
   };
 
   if (w.role === "viewer") {

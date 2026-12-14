@@ -3,6 +3,7 @@
  * built from Neon: registrations, presence ticks, slide marks, questions, panel and button clicks.
  */
 import { sql, type SessionRow } from "./db";
+import { lobbyFor } from "./lobby";
 
 const LABEL: Record<string, string> = {
   tuition_cost: "Cost", academics_how_it_works: "Academics", schedule_time: "Schedule", athletics_training: "Athletics",
@@ -84,6 +85,7 @@ export async function sessionReport(s: SessionRow) {
     devices: dev.map((d) => [d.d === "phone" ? "Phone" : d.d === "tablet" ? "Tablet" : "Laptop", Math.round((d.n / devTotal) * 100)]),
     readout: s.status === "ended" ? (s as any).readout ?? null : null,
     settings: { seen: true, thumbs: true, hands: true, answeredPublic: true, ...((s as any).room_state?.settings ?? {}) },
+    lobby: lobbyFor((s as any).room_state),
     families: families.map((f) => {
       const cl = String(f.clicks ?? "");
       const next = cl.includes("shadow") ? "Shadow day booked" : cl.includes("test") ? "Placement test started" : cl.includes("call") ? "Admissions call"

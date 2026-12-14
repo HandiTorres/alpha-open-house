@@ -365,3 +365,14 @@ input, textarea, select { border: 1.5px solid var(--line); border-radius: 14px; 
 .stage.is-waiting .cam { display: none; } /* parents don't see the host camera before the session starts */
 .cbtn { background: var(--soft); border-color: transparent; border-radius: 14px; color: var(--ink); }
 @media (max-width: 860px) { .upnext { justify-content: space-between; } .upnext > div:nth-child(3) { text-align: right; } }
+
+/* L2 Lobby: looping videos before the host goes live. The layer is fixed over #lobbyslot (see lobbySync in app.js). */
+.lobbyslot { position: absolute; inset: 0; background: var(--stage); }
+.lobbylayer { position: fixed; z-index: 16; /* above the sticky phone stage (15), under the bars (20+) */  overflow: hidden; border-radius: 18px; background: #000; }
+.lobbymedia, .lobbymedia iframe, .lobbymedia video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
+.lobbymedia iframe { pointer-events: none; } /* no YouTube controls or links for parents; the sound button is ours */
+.lobbychip { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: #0b0b1ab3; color: #fff; font: 700 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.lobbychip i { width: 7px; height: 7px; border-radius: 99px; background: var(--ok); }
+.lobbybar { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lobbycap { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 8px; border-radius: 6px; background: #0b0b1ab3; color: #fff; font-size: 12.5px; font-weight: 600; }
+.lobbysound { flex-shrink: 0; border: 0; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 700; font-size: 13px; padding: 8px 14px; cursor: pointer; margin-left: auto; }

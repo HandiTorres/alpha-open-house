@@ -158,12 +158,9 @@
     const lay = (S.layout === "cam" && !waitingView ? "cam-only" : S.layout === "slides" ? "slides-only" : "") + (!waitingView && !S.sharing && /^(poll|try-)/.test(sc.kind) ? " has-scene" : "");
     let inner = "";
     if (S.status === "backstage" && role === "viewer") {
-      // Paper: "5 · The live room" > L2 Before it starts.
-      inner = `<div class="waiting"><div>
-        <div class="sk">Starts at ${esc(startTime())}</div>
-        <h2>${esc(D.promise)}</h2>
-        <div class="walkout">${D.walkOut.map((w) => `<div>✓&nbsp; ${esc(w)}</div>`).join("")}</div>
-        <p class="hostline">Your host: ${esc(hostName())} · ask anything in the box now</p></div></div>`;
+      // Paper: "5 · The live room" > L2 Lobby. Videos loop in a layer that survives re-renders (see lobbySync).
+      inner = lobbyItems().length ? `<div id="lobbyslot" class="lobbyslot"></div>`
+        : `<div class="waiting"><div><div class="sk">Lobby · starts in <span data-clock="start">${mmss(S.startsAt - now())}</span></div><h2>You're in. We start at ${esc(startTime())}.</h2></div></div>`;
     } else if (S.status === "ended" && role === "viewer") {
       inner = `<div class="waiting"><div><h2>Thanks for coming.</h2><p style="color:#d6d6ec">Your replay and next step land in your inbox within the hour.</p></div></div>`;
     } else if (S.sharing || sc.kind === "demo") {
@@ -374,7 +371,7 @@
     if (tab === "chat") body = chatTab(role);
     const lateList = inRoom().filter((v) => v.late);
     const center = role === "host"
-      ? `<div class="tiny muted" style="margin-bottom:6px">WHAT PARENTS SEE</div>${stage("host")}
+      ? `<div class="tiny muted" style="margin-bottom:6px">WHAT PARENTS SEE${S.status === "backstage" ? " · the lobby videos until you go live" : ""}</div>${stage("host")}
         <div class="ctrls">
           <button class="cbtn ${S.mic ? "" : "off"}" data-act="toggle" data-k="mic"><span class="i">${S.mic ? "🎙️" : "🔇"}</span>${S.mic ? "Mute" : "Unmute"}</button>
           <button class="cbtn ${S.cam ? "" : "off"}" data-act="toggle" data-k="cam"><span class="i">📷</span>${S.cam ? "Stop video" : "Start video"}</button>
@@ -534,10 +531,94 @@
     const tg = (k, l, d) => `<label class="row between" style="padding:12px 0;border-bottom:1px solid #f0f0f5;cursor:pointer"><span><b>${l}</b><div class="small muted">${d}</div></span><input type="checkbox" style="width:auto" data-act="setting" data-k="${k}" ${st[k] ? "checked" : ""}/></label>`;
     return `<div class="row between wrap-it"><h2>Settings</h2>${LIVE ? sessionPicker() : ""}</div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
       <div class="card"><h3>In the room</h3>${tg("seen", "Show 👀 seen to parents", "On as a test. Turn it off if parents start watching their question status instead of the session.")}${tg("thumbs", "Thumbs up", "The only reaction. No emoji bar.")}${tg("hands", "Raise hand", "Lets a parent ask out loud if the host invites them on stage.")}${tg("answeredPublic", "Show typed answers to everyone", "Only answers the moderator marks for everyone. Names are never shown.")}</div>
+      <div class="card"><h3>Lobby videos</h3><p class="small muted">Parents who join early watch these on a loop until you go live. They start muted and can tap for sound. One per line: Title | link. YouTube links or links to .mp4 files.</p>
+        <textarea id="lobbytxt" data-keep="lobbytxt" rows="5" style="font-size:13px" placeholder="Students training | https://...mp4">${esc((LIVE ? local.admin.report?.lobby || [] : lobbyItems()).map((x) => (x.title ? x.title + " | " : "") + x.url).join("\n"))}</textarea>
+        <button class="btn sm" style="margin-top:10px" data-act="saveLobby">Save lobby videos</button></div>
       <div class="card"><h3>Team and roles</h3>${[["[Host]", "Host: presents, runs the show"], ["Alejandro", "Moderator + admin"], ["Taha", "Admin"], ["Arpan", "Admin"]].map((p) => `<div class="person"><div class="av">${initials(p[0].replace(/[\[\]]/g, "") || "H")}</div><div><b>${p[0]}</b><div class="tiny muted">${p[1]}</div></div><span></span></div>`).join("")}<button class="btn sm light" style="margin-top:12px" data-act="toastMsg" data-t="Sends an invite with the right role.">Invite someone</button></div>
       <div class="card"><h3>Connected</h3>${[["LiveKit", "Live video and recording", "Needs keys"], ["Neon", "Sessions, families, questions, attendance", "Needs setup"], ["Resend", "Emails (14 templates built)", "Domain not verified"], ["PostHog", "Funnel analytics", "Pick the project"], ["Trilogy AI gateway", "Answer drafts, chapters, readouts", "Key in Vercel"]].map((c) => `<div class="row between" style="padding:10px 0;border-bottom:1px solid #f0f0f5"><span><b>${c[0]}</b><div class="small muted">${c[1]}</div></span><span class="tag amber">${c[2]}</span></div>`).join("")}</div>
       <div class="card"><h3>Look</h3><p class="small muted">Logo, colors and the welcome screen line. Matches the site: Plus Jakarta Sans and Inter, #0000EF.</p><div class="row">${["#0B0B1A", "#0000EF", "#F8F8F8"].map((c) => `<span style="width:34px;height:34px;border-radius:10px;background:${c};border:1px solid var(--line)"></span>`).join("")}</div></div></div>`;
   }
+
+  // ---------- lobby videos ----------
+  // Parents who join early watch these on a loop until the host goes live. The player lives outside #app
+  // and sits over #lobbyslot, so re-renders never restart a video.
+  const lobbyItems = () => (S.lobby || (LIVE ? [] : D.lobby) || []).filter((x) => x && x.url);
+  const ytId = (u) => (String(u).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/) || [])[1] || null;
+  const LOBBY = { el: null, items: [], key: "", i: 0, sound: false, yt: null, vid: null, fails: 0 };
+  function ytCmd(func, args = []) { try { LOBBY.yt?.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "*"); } catch {} }
+  function lobbyStop() { if (LOBBY.el) { LOBBY.el.remove(); } Object.assign(LOBBY, { el: null, yt: null, vid: null, key: "", i: 0, fails: 0 }); }
+  function lobbyNext(failed) {
+    LOBBY.fails = failed ? LOBBY.fails + 1 : 0;
+    if (LOBBY.fails >= LOBBY.items.length) { LOBBY.el.querySelector(".lobbycap").textContent = "The videos can't play here. We start soon."; return; }
+    LOBBY.i = (LOBBY.i + 1) % LOBBY.items.length; lobbyPlay();
+  }
+  function lobbyPlay() {
+    const it = LOBBY.items[LOBBY.i]; if (!it || !LOBBY.el) return;
+    const media = LOBBY.el.querySelector(".lobbymedia");
+    LOBBY.el.querySelector(".lobbycap").textContent = it.title || "";
+    LOBBY.el.querySelector(".lobbycap").style.display = it.title ? "" : "none";
+    const id = ytId(it.url);
+    if (id) {
+      if (LOBBY.vid) { LOBBY.vid.pause(); LOBBY.vid.style.display = "none"; }
+      if (LOBBY.yt) { LOBBY.yt.style.display = ""; ytCmd("loadVideoById", [id]); if (LOBBY.sound) { ytCmd("unMute"); ytCmd("setVolume", [100]); } return; }
+      const one = LOBBY.items.length === 1;
+      const f = document.createElement("iframe");
+      f.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&controls=0&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(location.origin)}${one ? `&loop=1&playlist=${id}` : ""}`;
+      f.allow = "autoplay; encrypted-media; picture-in-picture"; f.title = "Lobby video"; f.setAttribute("frameborder", "0");
+      f.addEventListener("load", () => { try { f.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1 }), "*"); } catch {} if (LOBBY.sound) { ytCmd("unMute"); ytCmd("setVolume", [100]); } });
+      LOBBY.yt = f; media.appendChild(f);
+    } else {
+      if (LOBBY.yt) { ytCmd("pauseVideo"); LOBBY.yt.style.display = "none"; }
+      let v = LOBBY.vid;
+      if (!v) {
+        v = document.createElement("video"); v.playsInline = true; v.autoplay = true; v.preload = "auto";
+        v.addEventListener("ended", () => lobbyNext(false)); v.addEventListener("error", () => lobbyNext(true));
+        LOBBY.vid = v; media.appendChild(v);
+      }
+      v.style.display = ""; v.loop = LOBBY.items.length === 1; v.muted = !LOBBY.sound; v.src = it.url;
+      v.play().catch(() => { v.muted = true; LOBBY.sound = false; lobbySoundLabel(); v.play().catch(() => {}); });
+    }
+  }
+  function lobbySoundLabel() { const b = LOBBY.el?.querySelector(".lobbysound"); if (b) b.textContent = LOBBY.sound ? "🔇 Mute" : "🔊 Tap for sound"; }
+  function lobbySound() {
+    LOBBY.sound = !LOBBY.sound;
+    if (LOBBY.yt && LOBBY.yt.style.display !== "none") { ytCmd(LOBBY.sound ? "unMute" : "mute"); if (LOBBY.sound) { ytCmd("setVolume", [100]); ytCmd("playVideo"); } }
+    if (LOBBY.vid && LOBBY.vid.style.display !== "none") { LOBBY.vid.muted = !LOBBY.sound; LOBBY.vid.play().catch(() => {}); }
+    lobbySoundLabel();
+  }
+  function lobbyPlace() {
+    const slot = document.getElementById("lobbyslot"); if (!slot || !LOBBY.el) return;
+    const r = slot.getBoundingClientRect(), st = LOBBY.el.style;
+    st.left = r.left + "px"; st.top = r.top + "px"; st.width = r.width + "px"; st.height = r.height + "px";
+    st.borderRadius = getComputedStyle(slot.parentElement).borderRadius;
+  }
+  function lobbySync() {
+    const slot = document.getElementById("lobbyslot");
+    if (!slot) { lobbyStop(); return; }
+    const items = lobbyItems(), key = JSON.stringify(items);
+    if (!LOBBY.el) {
+      const el = document.createElement("div"); el.className = "lobbylayer";
+      el.innerHTML = `<div class="lobbymedia"></div><div class="lobbychip"><i></i>Lobby · starts in <span data-clock="start">${mmss(S.startsAt - now())}</span></div><div class="lobbybar"><span class="lobbycap"></span><button type="button" class="lobbysound">🔊 Tap for sound</button></div>`;
+      el.querySelector(".lobbysound").addEventListener("click", lobbySound);
+      document.body.appendChild(el); LOBBY.el = el;
+    }
+    if (key !== LOBBY.key) { LOBBY.items = items; LOBBY.key = key; LOBBY.i = 0; LOBBY.fails = 0; lobbyPlay(); }
+    lobbySoundLabel(); lobbyPlace();
+  }
+  let lobbyRaf = 0;
+  const lobbyPlaceSoon = () => { if (!LOBBY.el || lobbyRaf) return; lobbyRaf = requestAnimationFrame(() => { lobbyRaf = 0; lobbyPlace(); }); };
+  window.addEventListener("scroll", lobbyPlaceSoon, { passive: true });
+  window.addEventListener("resize", lobbyPlaceSoon);
+  window.addEventListener("message", (e) => {
+    if (!LOBBY.yt || e.source !== LOBBY.yt.contentWindow) return;
+    let d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return; }
+    if (!d) return;
+    const state = d.event === "onStateChange" ? d.info : d.event === "infoDelivery" ? d.info?.playerState : undefined;
+    const fresh = Date.now() - (LOBBY.lastAdv || 0) > 3000; // YouTube repeats state messages; advance once
+    if (state === 0 && LOBBY.items.length > 1 && fresh) { LOBBY.lastAdv = Date.now(); lobbyNext(false); }
+    else if (state === 1) LOBBY.fails = 0;
+    if (d.event === "onError" && fresh) { LOBBY.lastAdv = Date.now(); lobbyNext(true); }
+  });
 
   // ---------- render ----------
   function render() {
@@ -554,6 +635,7 @@
       const old = keepV[id];
       if (old && old.srcObject === stream) { el.replaceWith(old); old.play().catch(() => {}); } else el.srcObject = stream;
     }
+    lobbySync();
     demobar();
   }
 
@@ -634,6 +716,11 @@
     chat: (el) => { const b = document.getElementById("chatbox"); const t = b.value.trim(); if (!t) return; b.value = ""; act((s) => s.chat.push({ from: el.dataset.role, text: t, at: Date.now() })); },
     atab: (el) => { local.adminTab = el.dataset.k; render(); },
     setting: (el) => act((s) => { s.settings[el.dataset.k] = el.checked; }),
+    saveLobby: () => {
+      const text = document.getElementById("lobbytxt")?.value || "";
+      const items = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const b = l.lastIndexOf("|"); return { title: b >= 0 ? l.slice(0, b).trim() : "", url: (b >= 0 ? l.slice(b + 1) : l).trim() }; }).filter((x) => /^https:\/\//.test(x.url));
+      act((s) => { s.lobby = items; }); toast(items.length ? `Saved ${items.length} lobby video${items.length === 1 ? "" : "s"}.` : "No lobby videos. Parents see a simple welcome card.");
+    },
     toastMsg: (el) => toast(el.dataset.t)
   };
 
@@ -698,7 +785,7 @@
     });
     const audioBox = document.getElementById("lk-audio") || Object.assign(document.body.appendChild(document.createElement("div")), { id: "lk-audio", hidden: true });
     room.on(L.RoomEvent.TrackSubscribed, (track, pub, participant) => {
-      if (track.kind === "audio") { audioBox.appendChild(track.attach()); return; }
+      if (track.kind === "audio") { audioBox.appendChild(track.attach()); lobbyHush(); return; }
       if (participant.identity !== "host") return;
       const stream = new MediaStream([track.mediaStreamTrack]);
       if (pub.source === L.Track.Source.ScreenShare) MEDIA.screen = stream; else MEDIA.cam = stream;
@@ -735,7 +822,10 @@
   }
 
   // A parent on stage: mic on when the host has granted it and they haven't been muted; off otherwise.
+  // Parents in the lobby must not hear the host warming up: room audio plays only once the session is live.
+  const lobbyHush = () => { if (CFG.role === "viewer") document.querySelectorAll("#lk-audio audio").forEach((a) => { a.muted = S.status !== "live"; }); };
   async function mediaSync() {
+    lobbyHush();
     if (!lk || !lkReady || CFG.role !== "viewer") return;
     const v = S.viewers?.[0];
     const want = !!(v && v.onStage && !v.muted);
@@ -834,6 +924,12 @@
     moveQ: (el) => send({ action: "q", id: el.dataset.id, op: "move", d: +el.dataset.d }),
     pctl: (el) => { local.menu = null; render(); send({ action: "person", id: el.dataset.id, op: el.dataset.k }); },
     chat: () => { const b = document.getElementById("chatbox"); const text = b.value.trim(); if (!text) return; b.value = ""; send({ action: "chat", text }); },
+    saveLobby: async () => {
+      const j = await adminPost({ action: "lobby", sid: local.admin.sid, text: document.getElementById("lobbytxt")?.value || "" });
+      if (j.error) return toast(j.error);
+      toast(`Saved ${j.items.length} lobby video${j.items.length === 1 ? "" : "s"}.${j.skipped?.length ? ` Skipped ${j.skipped.length} line${j.skipped.length === 1 ? "" : "s"} that weren't YouTube or video-file links.` : ""}`);
+      adminLoad(local.admin.sid);
+    },
     setting: async (el) => {
       if (CFG.role !== "admin") return send({ action: "setting", name: el.dataset.k, v: el.checked });
       await adminPost({ action: "room_setting", sid: local.admin.sid, k: el.dataset.k, v: el.checked }); toast("Saved for this session."); adminLoad(local.admin.sid);

@@ -3,6 +3,7 @@ import { sql, sessionById } from "../../lib/db";
 import { sessionList, sessionReport } from "../../lib/report";
 import { migrate, health } from "../../lib/setup";
 import { env } from "../../lib/env";
+import { parseLobby } from "../../lib/lobby";
 
 /**
  * Admin actions, header x-admin-key: ADMIN_KEY.
@@ -69,6 +70,12 @@ export const POST: APIRoute = async ({ request }) => {
     } catch (e) {
       return json({ error: String(e).slice(0, 300) }, 500);
     }
+  }
+  if (b.action === "lobby") {
+    if (!b.sid) return json({ error: "Pick a session first." }, 400);
+    const { items, skipped } = parseLobby(String(b.text ?? ""));
+    await sql()`update sessions set room_state = jsonb_set(coalesce(room_state, '{}'::jsonb), '{lobby}', ${JSON.stringify(items)}::text::jsonb) where id = ${b.sid}`;
+    return json({ ok: true, items, skipped });
   }
   if (b.action === "room_setting") {
     // One of the room switches (seen status, thumbs up, raise hand, answers shown to everyone) for one session.
