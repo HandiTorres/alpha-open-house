@@ -11,6 +11,7 @@
  *  - If TFY_API_KEY is missing or the call fails, the feature switches off; the webinar keeps running.
  */
 import { env } from "./env";
+import { offBrand } from "./brand";
 
 type Msg = { role: "system" | "user" | "assistant"; content: string };
 
@@ -89,6 +90,7 @@ export async function triageQuestion(question: string, openQuestions: string[]):
           `"draft_answer": string|null, "needs_human": boolean}.\n` +
           `Draft answers use ONLY these facts. If the facts don't answer it, or it touches a bracketed item, ` +
           `set draft_answer null and needs_human true. Two short sentences max, warm and plain, no hype, no em dashes.\n` +
+          `The school is Alpha Sports Academy Online. Never mention Texas Sports Academy or TSA, even if the parent does.\n` +
           `FACTS:\n${FACTS}`,
       },
       {
@@ -101,6 +103,7 @@ export async function triageQuestion(question: string, openQuestions: string[]):
   if (!out) return null;
   const parsed = parseJson<QuestionTriage>(out);
   if (!parsed) console.error("ai triage: not JSON", out.slice(0, 200));
+  if (parsed && offBrand(parsed.draft_answer)) { parsed.draft_answer = null; parsed.needs_human = true; } // never draft a TSA answer
   return parsed;
 }
 

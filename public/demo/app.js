@@ -536,13 +536,17 @@
       <div class="card"><h3>Replay video</h3><p class="small muted">What families get in the follow-up emails ("watch the recording"). The room's own recording lands here automatically once recording storage is set. Until then, paste a YouTube link (unlisted is fine) or an .mp4 link.</p>
         <input id="replayurl" data-keep="replayurl" placeholder="https://youtu.be/..." value="${esc(LIVE ? local.admin.report?.replayUrl || "" : S.replayUrl || "")}" />
         <button class="btn sm" style="margin-top:10px" data-act="saveReplay">Save replay link</button></div>
-      <div class="card"><h3>Lobby videos</h3><p class="small muted">Parents who join early watch these on a loop until you go live. They start muted and can tap for sound. One per line: Title | link. YouTube links or links to .mp4 files.</p>
+      <div class="card"><h3>Lobby videos</h3><p class="small muted">Parents who join early watch these on a loop until you go live. They start muted and can tap for sound. One per line: Title | link. YouTube links or links to .mp4 files. Nothing that says or shows Texas Sports Academy: those get skipped.</p>
         <textarea id="lobbytxt" data-keep="lobbytxt" rows="5" style="font-size:13px" placeholder="Students training | https://...mp4">${esc((LIVE ? local.admin.report?.lobby || [] : lobbyItems()).map((x) => (x.title ? x.title + " | " : "") + x.url).join("\n"))}</textarea>
         <button class="btn sm" style="margin-top:10px" data-act="saveLobby">Save lobby videos</button></div>
       <div class="card"><h3>Team and roles</h3>${[["[Host]", "Host: presents, runs the show"], ["Alejandro", "Moderator + admin"], ["Taha", "Admin"], ["Arpan", "Admin"]].map((p) => `<div class="person"><div class="av">${initials(p[0].replace(/[\[\]]/g, "") || "H")}</div><div><b>${p[0]}</b><div class="tiny muted">${p[1]}</div></div><span></span></div>`).join("")}<button class="btn sm light" style="margin-top:12px" data-act="toastMsg" data-t="Sends an invite with the right role.">Invite someone</button></div>
       <div class="card"><h3>Connected</h3>${[["LiveKit", "Live video and recording", "Needs keys"], ["Neon", "Sessions, families, questions, attendance", "Needs setup"], ["Resend", "Emails (14 templates built)", "Domain not verified"], ["PostHog", "Funnel analytics", "Pick the project"], ["Trilogy AI gateway", "Answer drafts, chapters, readouts", "Key in Vercel"]].map((c) => `<div class="row between" style="padding:10px 0;border-bottom:1px solid #f0f0f5"><span><b>${c[0]}</b><div class="small muted">${c[1]}</div></span><span class="tag amber">${c[2]}</span></div>`).join("")}</div>
       <div class="card"><h3>Look</h3><p class="small muted">Logo, colors and the welcome screen line. Matches the site: Plus Jakarta Sans and Inter, #0000EF.</p><div class="row">${["#0B0B1A", "#0000EF", "#F8F8F8"].map((c) => `<span style="width:34px;height:34px;border-radius:10px;background:${c};border:1px solid var(--line)"></span>`).join("")}</div></div></div>`;
   }
+
+  // Same rule as src/lib/brand.ts: parents never see Texas Sports Academy (the server enforces it live; this covers the demo).
+  const OFF_BRAND = /texas\s*sports\s*academy|texassportsacademy|\bTSA\b/i;
+  const OFF_BRAND_NOTE = "That names Texas Sports Academy. Parents in this room only hear about Alpha Sports Academy Online.";
 
   // ---------- lobby videos ----------
   // Parents who join early watch these on a loop until the host goes live. The player lives outside #app
@@ -710,9 +714,11 @@
     toHost: (el) => act((s) => { const ids = [el.dataset.id, ...s.questions.filter((x) => x.dupOf === el.dataset.id).map((x) => x.id)]; s.questions.forEach((q) => { if (ids.includes(q.id)) { q.status = "live_queue"; q.order = Date.now(); } }); }),
     sendText: (el) => {
       const id = el.dataset.id; const txt = (document.getElementById("d_" + id)?.value || "").trim(); if (!txt) return toast("Write the answer first.");
+      if (OFF_BRAND.test(txt)) return toast(OFF_BRAND_NOTE);
+      if (el.dataset.pub === "1" && OFF_BRAND.test(S.questions.find((x) => x.id === id)?.text || "")) return toast(`${OFF_BRAND_NOTE} The question names it, so answer just to them.`);
       act((s) => { const ids = [id, ...s.questions.filter((x) => x.dupOf === id).map((x) => x.id)]; s.questions.forEach((q) => { if (ids.includes(q.id)) { q.answer = txt; q.status = "answered_text"; q.public = el.dataset.pub === "1"; q.answeredAt = Date.now(); } }); });
     },
-    spot: (el) => act((s) => { s.spotlight = s.spotlight === el.dataset.id ? null : el.dataset.id; }),
+    spot: (el) => { if (S.spotlight !== el.dataset.id && OFF_BRAND.test(S.questions.find((x) => x.id === el.dataset.id)?.text || "")) return toast(`${OFF_BRAND_NOTE} Answer this one just to them, without the name.`); act((s) => { s.spotlight = s.spotlight === el.dataset.id ? null : el.dataset.id; }); },
     answeredLive: (el) => act((s) => { const ids = [el.dataset.id, ...s.questions.filter((x) => x.dupOf === el.dataset.id).map((x) => x.id)]; s.questions.forEach((q) => { if (ids.includes(q.id)) { q.status = "answered_live"; q.answeredAt = Date.now(); } }); if (s.spotlight === el.dataset.id) s.spotlight = null; }),
     moveQ: (el) => act((s) => { const lane = s.questions.filter((q) => q.status === "live_queue").sort((a, b) => (a.order ?? 0) - (b.order ?? 0)); const i = lane.findIndex((q) => q.id === el.dataset.id); const j = i + +el.dataset.d; if (j < 0 || j >= lane.length) return; const t = lane[i].order; lane[i].order = lane[j].order; lane[j].order = t; }),
     menu: (el) => { local.menu = local.menu === el.dataset.id ? null : el.dataset.id; render(); },
@@ -725,7 +731,7 @@
     saveReplay: () => { const v = document.getElementById("replayurl")?.value.trim() || ""; act((s) => { s.replayUrl = v; }); toast(v ? "Replay link saved." : "Replay link cleared."); },
     saveLobby: () => {
       const text = document.getElementById("lobbytxt")?.value || "";
-      const items = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const b = l.lastIndexOf("|"); return { title: b >= 0 ? l.slice(0, b).trim() : "", url: (b >= 0 ? l.slice(b + 1) : l).trim() }; }).filter((x) => /^https:\/\//.test(x.url));
+      const items = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const b = l.lastIndexOf("|"); return { title: b >= 0 ? l.slice(0, b).trim() : "", url: (b >= 0 ? l.slice(b + 1) : l).trim() }; }).filter((x) => /^https:\/\//.test(x.url) && !OFF_BRAND.test(x.title + " " + x.url));
       act((s) => { s.lobby = items; }); toast(items.length ? `Saved ${items.length} lobby video${items.length === 1 ? "" : "s"}.` : "No lobby videos. Parents see a simple welcome card.");
     },
     toastMsg: (el) => toast(el.dataset.t)
@@ -939,7 +945,7 @@
     saveLobby: async () => {
       const j = await adminPost({ action: "lobby", sid: local.admin.sid, text: document.getElementById("lobbytxt")?.value || "" });
       if (j.error) return toast(j.error);
-      toast(`Saved ${j.items.length} lobby video${j.items.length === 1 ? "" : "s"}.${j.skipped?.length ? ` Skipped ${j.skipped.length} line${j.skipped.length === 1 ? "" : "s"} that weren't YouTube or video-file links.` : ""}`);
+      toast(`Saved ${j.items.length} lobby video${j.items.length === 1 ? "" : "s"}.${j.skipped?.length ? ` Skipped ${j.skipped.length}: not a YouTube or video-file link, or it names Texas Sports Academy.` : ""}`);
       adminLoad(local.admin.sid);
     },
     setting: async (el) => {

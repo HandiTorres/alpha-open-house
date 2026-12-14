@@ -11,6 +11,7 @@
  */
 import { sql, sessionById, liveSecond, type SessionRow } from "./db";
 import { lobbyFor } from "./lobby";
+import { offBrand, OFF_BRAND_NOTE } from "./brand";
 import { broadcast, setCanSpeak, muteParent, removeParent, startRecording, stopRecording } from "./livekit";
 import { triageQuestion } from "./ai";
 
@@ -312,6 +313,10 @@ export async function command(w: Who, b: Record<string, any>): Promise<Record<st
       await sync(s);
       return { ok: true };
     case "spot":
+      if (b.id) {
+        const [m] = (await sql()`select text from messages where id = ${b.id} and session_id = ${id}`) as any[];
+        if (m && offBrand(m.text)) return { error: "offbrand", note: `${OFF_BRAND_NOTE} Answer this one just to them, without the name.` };
+      }
       await patchState(id, { spotlight: b.id ?? null });
       await sync(s);
       return { ok: true };
@@ -333,6 +338,11 @@ export async function command(w: Who, b: Record<string, any>): Promise<Record<st
         if (b.op === "text") {
           const text = String(b.text ?? "").trim().slice(0, 1200);
           if (!text) return { error: "empty" };
+          if (offBrand(text)) return { error: "offbrand", note: OFF_BRAND_NOTE };
+          if (b.pub) {
+            const [m] = (await sql()`select text from messages where id = ${qid}`) as any[];
+            if (m && offBrand(m.text)) return { error: "offbrand", note: `${OFF_BRAND_NOTE} The question names it, so answer just to them.` };
+          }
           await sql()`update messages set q_state = 'answered_text', answer = ${text}, answer_public = ${!!b.pub}, answered_at = now()
                       where id = ${qid}`;
         }

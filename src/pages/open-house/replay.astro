@@ -5,12 +5,13 @@
 import Base from "../../layouts/Base.astro";
 import { registrationByToken, sessionById } from "../../lib/db";
 import { env } from "../../lib/env";
+import { offBrand } from "../../lib/brand";
 const t = Astro.url.searchParams.get("t") ?? "";
 const reg = await registrationByToken(t).catch(() => null);
 const session = reg ? await sessionById(reg.session_id) : null;
 const src = session?.recording_url ?? null;
 const yt = src?.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/)?.[1] ?? null;
-const chapters = session?.chapters ?? [];
+const chapters = (session?.chapters ?? []).filter((c) => !offBrand(c.title)); // parents never see Texas Sports Academy
 const cta = env.ctaUrls();
 const first = reg?.parent_first || "";
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

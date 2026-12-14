@@ -65,6 +65,7 @@ Drop-off: the viewer page beats every 15 s; the host marks each slide (button or
 - Every fact must be confirmed. Unconfirmed items stay in [brackets] in code and never render to parents: tuition, deposit, start dates, grade range, the texting number.
 - Never say AI, bot or chatbot to parents. AI only helps the host and moderator, and a person approves every answer.
 - No em dashes. Plain, calm words. Invite, never chase. "Alpha Sports Academy Online", never Texas Sports Academy branding.
+- Parents never see or hear Texas Sports Academy (Alejandro, Dec 9 and Dec 14 2026). `src/lib/brand.ts` enforces it on AI drafts, team answers, questions put on screen, lobby video titles (and YouTube titles and channels at save time) and replay chapters. Footage can show the school model, never the TSA name.
 - Mobile first: most parents are on a phone. Every page needs a phone version as good as desktop.
 - It has to look launch-ready, built on Arpan's site style (Plus Jakarta Sans 800 headings, Inter body, #F8F8F8, #0B0B1A, #0000EF, pill buttons). The final copy lives in Paper: "Alpha Sports open house: pages and flow for Arpan (Dec 3)".
 - Text consent: mobile is optional, the box is unchecked by default, and we store the exact consent wording.

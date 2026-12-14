@@ -33,3 +33,9 @@ test("lobbyFor uses the defaults until a session sets its own list, and an empty
   assert.deepEqual(lobbyFor({ lobby: [] }), []);
   assert.deepEqual(lobbyFor({ lobby: [{ title: "x", url: "https://example.com/page" }] }), []);
 });
+
+test("parseLobby skips anything titled or named Texas Sports Academy", () => {
+  const { items, skipped } = parseLobby(["Why families choose Texas Sports Academy | https://youtu.be/mJeF2lyv_OM", "Training | https://cdn.example.com/tsa-broll.mp4", "Students training | https://cdn.example.com/broll.mp4"].join("\n"));
+  assert.equal(items.length, 1);
+  assert.equal(skipped.length, 2); // the titled one, and the file named tsa-broll
+});
