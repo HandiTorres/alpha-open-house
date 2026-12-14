@@ -25,7 +25,8 @@ export async function chat(messages: Msg[], opts: { model?: string; json?: boole
     body: JSON.stringify({
       model: opts.model ?? env.aiModelFast(),
       messages,
-      max_tokens: opts.maxTokens ?? 800,
+      // Gemini 4 Neon thinks before it answers, and thinking counts against max_tokens: keep plenty of room.
+      max_tokens: Math.max(opts.maxTokens ?? 800, 2000),
       temperature: 0.2,
       ...(opts.json ? { response_format: { type: "json_object" } } : {}),
     }),
@@ -128,13 +129,14 @@ export async function aiCheck() {
     const r = await fetch(`${base}/chat/completions`, {
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: want, messages: [{ role: "user", content: "Reply with the word OK." }], max_tokens: 5 }),
+      body: JSON.stringify({ model: want, messages: [{ role: "user", content: "Reply with the word OK." }], max_tokens: 2000 }),
       signal: AbortSignal.timeout(20_000),
     });
     const rt = await r.text();
     return {
       ok: r.ok, step: "chat", models_status: m.status, model: want, model_listed: ids.includes(want),
-      similar: ids.filter((i) => /neon|astra|gemini/i.test(i)).slice(0, 12), chat_status: r.status, chat_body: rt.slice(0, 240),
+      similar: ids.filter((i) => /neon|astra/i.test(i)).slice(0, 12), chat_status: r.status,
+      reply: (() => { try { const c = JSON.parse(rt).choices?.[0]; return { text: c?.message?.content ?? null, finish: c?.finish_reason }; } catch { return rt.slice(0, 200); } })(),
     };
   } catch (e) {
     return { ok: false, step: "network", detail: String(e).slice(0, 200) };
