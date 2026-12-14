@@ -8,6 +8,8 @@
   const CFG = window.ALPHA_LIVE || null;
   const LIVE = !!CFG;
   const MEDIA = { cam: null, screen: null };
+  // Folder this script was loaded from, so the logo works on /demo and on the live pages.
+  const ASSET = (document.currentScript && document.currentScript.src.replace(/[^/]*$/, "")) || "/demo/";
   let skew = 0; // server clock minus ours, so every page shows the same timer
   const now = () => Date.now() + skew;
   const KEY = "alpha-live-demo-v2";
@@ -130,20 +132,22 @@
     const m = (LIVE ? S.me : me()) || { name: "Dana Reyes", kid: "Jordan", grade: "8th", sport: "Basketball", state: "TX", withAthlete: null };
     local.join = local.join || { ...m };
     const j = local.join;
-    const starts = S.status === "live" ? `<span class="tag red"><span class="live-dot"></span> Live now</span>` : S.status === "ended" ? `<span class="tag">Ended</span>` : `<span class="tag blue">Starts in <span data-clock="start">${mmss(S.startsAt - now())}</span></span>`;
+    // Layout follows Paper: "5 · The live room" > L1 Join.
+    const starts = S.status === "live" ? `<span class="doors live"><i></i>Live now</span>` : S.status === "ended" ? `<span class="doors off"><i></i>Ended</span>` : `<span class="doors"><i></i>Doors are open · starts in <span data-clock="start">${mmss(S.startsAt - now())}</span></span>`;
     return `<div class="join"><div class="card">
-      <div class="row between" style="margin-bottom:18px"><span class="brandline">ALPHA SPORTS ONLINE</span>${starts}</div>
-      <h2 style="margin-bottom:6px">Welcome back, ${esc(j.name.split(" ")[0])}.</h2>
-      <p class="muted">${esc(LIVE ? whenLine(S.startsAt) : D.session.when)} · about ${D.session.length} minutes</p>
+      <div class="joinhead"><img class="alphalogo" src="${ASSET}alpha-logo.svg" alt="Alpha" /><span class="vr"></span><span class="brandline">SPORTS ONLINE</span></div>
+      ${starts}
+      <h1 class="welcome">Welcome back, ${esc(j.name.split(" ")[0])}.</h1>
+      <p class="lede">${esc(LIVE ? whenLine(S.startsAt) : D.session.when)}. About ${D.session.length} minutes. Nothing to download.</p>
       <label class="f" for="jn">Your name, as the host will see it</label>
       <input id="jn" data-keep="jn" value="${esc(j.name)}" data-bind="join.name" />
       <label class="f">Is ${esc(j.kid)} watching with you?</label>
-      <div class="seg"><button data-act="joinAthlete" data-v="yes" class="${j.withAthlete === true ? "on" : ""}">Yes, we're together</button><button data-act="joinAthlete" data-v="no" class="${j.withAthlete === false ? "on" : ""}">Just me tonight</button></div>
-      <label class="f" for="jq">Anything you want us to cover? <span class="muted">(optional)</span></label>
+      <div class="seg pills"><button data-act="joinAthlete" data-v="yes" class="${j.withAthlete === true ? "on" : ""}">Yes, together</button><button data-act="joinAthlete" data-v="no" class="${j.withAthlete === false ? "on" : ""}">Just me tonight</button></div>
+      <label class="f" for="jq">Anything you want us to cover? <span class="muted" style="font-weight:400">Optional</span></label>
       <textarea id="jq" data-keep="jq" rows="2" placeholder="e.g. how practice fits around school"></textarea>
-      <div class="row between" style="margin:16px 0 18px"><button class="btn sm light" data-act="sound">🔊 Test my sound</button><span class="tiny muted">Other families can't see your name.</span></div>
-      <button class="btn block" data-act="doJoin">Join the open house</button>
-      <p class="tiny muted" style="text-align:center;margin-top:12px">We already have ${esc(j.kid)}'s grade and sport from your sign-up, so the host can answer for ${esc(j.kid)}.</p>
+      <button class="btn dark block big" style="margin-top:22px" data-act="doJoin">Join the open house</button>
+      <button class="linkbtn" data-act="sound">🔊 Test my sound</button>
+      <p class="tiny muted" style="text-align:center;margin-top:6px">Other families can't see your name. We already have ${esc(j.kid)}'s grade and sport, so the host can answer for ${esc(j.kid)}.</p>
     </div></div>`;
   }
 
@@ -154,11 +158,12 @@
     const lay = (S.layout === "cam" && !waitingView ? "cam-only" : S.layout === "slides" ? "slides-only" : "") + (!waitingView && !S.sharing && /^(poll|try-)/.test(sc.kind) ? " has-scene" : "");
     let inner = "";
     if (S.status === "backstage" && role === "viewer") {
+      // Paper: "5 · The live room" > L2 Before it starts.
       inner = `<div class="waiting"><div>
-        <div class="sk" style="font:700 12px Inter;letter-spacing:.14em;color:#9ea0ff;text-transform:uppercase;margin-bottom:12px">Live open house · starts at ${esc(startTime())}</div>
-        <h2 style="font-size:clamp(18px,3vw,36px);max-width:760px;margin:0 auto 14px">${esc(D.promise)}</h2>
-        <div style="display:grid;gap:6px;max-width:560px;margin:0 auto;text-align:left;font-size:clamp(11px,1.3vw,16px);color:#d6d6ec">${D.walkOut.map((w) => `<div>✓ ${esc(w)}</div>`).join("")}</div>
-        <p style="margin-top:16px;color:#9ea0ff;font-size:clamp(11px,1.2vw,15px)">Ask anything in the box now. We'll answer it live.</p></div></div>`;
+        <div class="sk">Starts at ${esc(startTime())}</div>
+        <h2>${esc(D.promise)}</h2>
+        <div class="walkout">${D.walkOut.map((w) => `<div>✓&nbsp; ${esc(w)}</div>`).join("")}</div>
+        <p class="hostline">Your host: ${esc(hostName())} · ask anything in the box now</p></div></div>`;
     } else if (S.status === "ended" && role === "viewer") {
       inner = `<div class="waiting"><div><h2>Thanks for coming.</h2><p style="color:#d6d6ec">Your replay and next step land in your inbox within the hour.</p></div></div>`;
     } else if (S.sharing || sc.kind === "demo") {
@@ -167,7 +172,7 @@
     } else inner = sceneHtml(sc, role);
     const spot = S.spotlight ? S.questions.find((q) => q.id === S.spotlight) : null;
     const guests = S.viewers.filter((v) => v.onStage && !v.removed);
-    return `<div class="stage ${lay}" id="stage">${inner}
+    return `<div class="stage ${lay}${waitingView ? " is-waiting" : ""}" id="stage">${inner}
       ${spot ? `<div class="spot"><div class="who">${/^(8|11)/.test(spot.grade) ? "An" : "A"} ${esc(spot.grade)} grade ${esc(String(spot.sport).toLowerCase())} parent asks</div>${esc(spot.text)}</div>` : ""}
       ${guests.length ? `<div class="guests">${guests.map((g) => `<div class="guest">${initials(g.name)}<span class="nm">${esc(g.name)} ${g.muted ? "🔇" : "🎙️"}</span></div>`).join("")}</div>` : ""}
       <div class="cam">${MEDIA.cam && S.cam ? `<video id="hostcam" class="${role === "host" ? "mirror" : ""}" autoplay muted playsinline></video>` : S.cam ? `<div class="av">${hostInitials()}</div>` : `<div style="font-size:12px;color:#b8b8d8">Camera off</div>`}

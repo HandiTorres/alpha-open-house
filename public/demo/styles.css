@@ -287,3 +287,81 @@ svg text { font-family: Inter, sans-serif; }
 /* live pages: no demo bar above, so sticky things sit at the top */
 body.live .sbar { top: 0; } body.live .room .stagewrap { top: 0; } body.live .side { top: 18px; }
 body.live .join { min-height: 100vh; }
+
+/* ===== Paper alignment (Dec 14). Source of truth for looks: Paper file
+   "Alpha Sports open house: pages and flow for Arpan (Dec 3)", page "5 · The live room".
+   Slate grays, Geist Mono labels, white parent pages, gray-filled chips. ===== */
+:root { --ground: #f8fafc; --ink2: #475569; --muted: #64748b; --line: #e2e8f0; --accent-soft: #eef2ff; --ok: #16a34a; --bad: #dc2626; --soft: #f1f5f9; --mono: "Geist Mono", ui-monospace, Menlo, monospace; }
+body:has(.room), body:has(.join) { background: #fff; }
+.mono, .upnext .tiny, .ros .sec, .side h4, .stage .slide .sk, .stage .waiting .sk, .notes-k { font-family: var(--mono); font-weight: 700; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.stage .slide .sk, .stage .waiting .sk { color: #7da2ff; font-size: clamp(9px, 1vw, 12px); }
+.tag.red { background: #fee2e2; color: #b91c1c; font-family: var(--mono); letter-spacing: .04em; }
+.tag.green { background: #dcfce7; color: #15803d; } .tag.amber { background: #fef3c7; color: #92400e; }
+.live-dot { background: #dc2626; }
+.btn.dark { background: var(--ink); } .btn.big { min-height: 54px; font-size: 16px; font-weight: 700; }
+.linkbtn { display: block; margin: 14px auto 0; border: 0; background: none; color: var(--accent); font-weight: 700; font-size: 13.5px; cursor: pointer; }
+input, textarea, select { border: 1.5px solid var(--line); border-radius: 14px; }
+
+/* L1 Join */
+.join { background: #fff; place-items: start center; padding-top: 28px; }
+.join .card { border: 0; box-shadow: none; padding: 8px 6px 24px; max-width: 440px; }
+.joinhead { display: flex; align-items: center; gap: 10px; padding-bottom: 26px; }
+.alphalogo { width: 88px; height: auto; display: block; }
+.joinhead .vr { width: 1px; height: 22px; background: var(--line); }
+.joinhead .brandline { font: 800 10px "Plus Jakarta Sans"; letter-spacing: .08em; color: var(--accent); }
+.doors { display: inline-flex; align-items: center; gap: 8px; font: 700 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ok); }
+.doors i { width: 8px; height: 8px; border-radius: 99px; background: currentColor; }
+.doors.live { color: #b91c1c; } .doors.off { color: var(--muted); }
+.join h1.welcome { font-size: 34px; line-height: 39px; letter-spacing: -.03em; margin: 10px 0 8px; }
+.join .lede { font-size: 16px; line-height: 25px; color: var(--ink2); margin-bottom: 6px; }
+.join label.f { margin-top: 18px; }
+.seg.pills { background: none; padding: 0; gap: 8px; }
+.seg.pills button { border-radius: 999px; min-height: 46px; box-shadow: inset 0 0 0 1.5px #cbd5e1; font-weight: 700; color: var(--ink); }
+.seg.pills button.on { background: var(--accent); color: #fff; box-shadow: none; }
+
+/* L2 Before it starts: left-aligned, like the registered page's dark card */
+.stage .waiting { text-align: left; place-items: center start; padding: 5% 7%; background: var(--stage); }
+.stage .waiting h2 { font-size: clamp(18px, 2.8vw, 34px); max-width: 720px; margin: 0 0 14px; letter-spacing: -.02em; }
+.stage .waiting .walkout { display: grid; gap: 6px; font-size: clamp(11px, 1.3vw, 16px); color: #cbd5e1; }
+.stage .waiting .hostline { margin: 16px 0 0; color: #94a3b8; font-size: clamp(10px, 1.1vw, 14px); }
+
+/* L3-L5 Parent room */
+.room .stage { border-radius: 18px; }
+.stage .slide, .scene { background: var(--stage); }
+.upnext { background: none; border: 0; padding: 4px 2px 0; gap: 16px; }
+.upnext b { font-size: 15px; }
+.agenda-mini { gap: 4px; max-width: 200px; }
+.agenda-mini i { height: 4px; border-radius: 99px; background: var(--line); }
+.agenda-mini i.done { background: var(--accent); } .agenda-mini i.now { background: #7da2ff; }
+.reacts button { border: 1.5px solid var(--line); }
+.room .chip { background: var(--soft); border: 0; font-weight: 600; font-size: 13.5px; padding: 9px 16px; }
+.room .chip.on { background: var(--accent-soft); color: var(--accent); }
+.cta-banner { border-radius: 16px; }
+.cta-banner b { font: 800 16px/1.25 "Plus Jakarta Sans"; letter-spacing: -.01em; }
+.cta-banner .small { color: #d6ddff; opacity: 1 !important; }
+.cta-banner .btn { font-weight: 700; padding: 10px 18px; }
+.side { border-color: var(--line); }
+.tabs button.on { color: var(--accent); border-color: var(--accent); font-weight: 700; }
+.side h4 { margin: 4px 2px 10px; }
+.q { background: #f8fafc; border-color: #f1f5f9; padding: 14px; }
+.q .txt { font-size: 14.5px; line-height: 21px; }
+.q .ans { background: none; border-left: 2px solid var(--ok); border-radius: 0; padding: 0 0 0 10px; margin-top: 8px; color: var(--ink2); }
+.side .foot textarea { border-radius: 14px; }
+.side .foot .btn { padding: 9px 18px; font-weight: 700; }
+
+/* Host studio + moderator (H1, M1) */
+.notes { background: #fffbeb; border-color: #fde68a; border-radius: 16px; padding: 16px 18px; font-size: 15px; line-height: 23px; }
+.qa-filters button { padding: 8px 14px; font-size: 13px; }
+.sbar .tag { padding: 5px 10px; }
+
+@media (max-width: 860px) {
+  .room .stagewrap { background: #fff; }
+  .upnext { flex-wrap: wrap; padding: 12px 4px 0; }
+  .upnext .agenda-mini { display: flex !important; order: 3; flex-basis: 100%; max-width: none; }
+  .room .side { border: 0; border-top: 1px solid #f1f5f9; }
+  .room .side .foot { position: sticky; bottom: 0; background: #fff; z-index: 5; box-shadow: 0 -1px 0 #f1f5f9; }
+  .join { padding-top: 12px; }
+}
+.stage.is-waiting .cam { display: none; } /* parents don't see the host camera before the session starts */
+.cbtn { background: var(--soft); border-color: transparent; border-radius: 14px; color: var(--ink); }
+@media (max-width: 860px) { .upnext { justify-content: space-between; } .upnext > div:nth-child(3) { text-align: right; } }

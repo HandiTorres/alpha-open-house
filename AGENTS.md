@@ -71,6 +71,8 @@ Drop-off: the viewer page beats every 15 s; the host marks each slide (button or
 
 ## Screens (the UI spec)
 
+**Looks come from Paper.** The Paper file "Alpha Sports open house: pages and flow for Arpan (Dec 3)", page "5 · The live room", is the source of truth for how every screen looks: L1 Join, L2 Before it starts, L3/L4 Live on a phone, L5 Live on a laptop, H1 Host studio, M1 Moderator, A1 Admin report. Change the Paper artboard first, then match it in `public/demo/styles.css` (the "Paper alignment" block at the end) and `app.js`. Style: white parent pages, #0B0B1A ink, #0000EF blue, slate grays, Plus Jakarta Sans 800 headlines, Inter body, Geist Mono small labels, pill buttons, flat dark stage. Parents never get camera controls, and they don't see the host camera before the session starts.
+
 `public/demo/app.js` is the UI for every screen, in two modes: demo (fake data in localStorage) and live (window.ALPHA_LIVE set by `src/layouts/Room.astro`; state from `/api/room`, see `src/lib/room.ts`). Change a screen in that one file and both modes follow. Decisions baked into it (Dec 14 2026):
 
 - Four roles: parent, host, moderator, admin. The moderator gets their own link (`?role=mod` on the host page, its own key) and works the question queue so the host never has to.
