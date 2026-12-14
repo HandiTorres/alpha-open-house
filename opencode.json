@@ -16,11 +16,11 @@
         "gemini-group/gemini-4-neon": {
           "name": "Gemini 4 Neon"
         },
-        "openai-group/gpt-6.3-astra": {
-          "name": "GPT-6.3 Astra (pay-as-you-go)"
+        "openai-primary/gpt-6.3-astra": {
+          "name": "GPT-6.3 Astra"
         },
         "codex-group/gpt-6.3-astra": {
-          "name": "GPT-6.3 Astra (Codex group, if IT granted it)"
+          "name": "GPT-6.3 Astra (Codex group)"
         },
         "gemini-group/gemini-4-argon": {
           "name": "Gemini 4 Argon"

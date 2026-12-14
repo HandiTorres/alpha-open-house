@@ -36,7 +36,7 @@ Tested Dec 14 on a local Postgres with five browsers (host, moderator, three par
 
 ## Ways to build
 
-**A. T3 Code + OpenCode on GPT-6.3 Astra and Gemini 4 Neon (your main lane).** `opencode.json` in this repo points OpenCode at the Trilogy gateway with both models. Suggested split: GPT-6.3 Astra for the big UI port (turning `public/demo` into the real Astro pages, PROMPTS.md "UI" prompt), Gemini 4 Neon for the smaller phase work and fixes. The Astra id on the gateway is a guess until you check it: run the `/models` command below and keep whichever of `openai-group/gpt-6.3-astra` or `codex-group/gpt-6.3-astra` shows up. With `TFY_API_KEY` in your shell, open this folder in T3 Code, start an OpenCode thread and pick the model. Billing goes to your $2,000/day gateway budget, not your Ramp card. If OpenCode rejects the config (older OpenCode uses the v1 format), use this instead:
+**A. T3 Code + OpenCode on GPT-6.3 Astra and Gemini 4 Neon (your main lane).** `opencode.json` in this repo points OpenCode at the Trilogy gateway with both models. Suggested split: GPT-6.3 Astra for the big UI port (turning `public/demo` into the real Astro pages, PROMPTS.md "UI" prompt), Gemini 4 Neon for the smaller phase work and fixes. Confirmed on your key Dec 14: `openai-primary/gpt-6.3-astra` and `codex-group/gpt-6.3-astra` (and `gemini-group/gemini-4-neon`). With `TFY_API_KEY` in your shell, open this folder in T3 Code, start an OpenCode thread and pick the model. Billing goes to your $2,000/day gateway budget, not your Ramp card. If OpenCode rejects the config (older OpenCode uses the v1 format), use this instead:
 
 ```json
 {
@@ -49,7 +49,7 @@ Tested Dec 14 on a local Postgres with five browsers (host, moderator, three par
       "options": { "baseURL": "https://tfy.promptlens.trilogy.com", "apiKey": "{env:TFY_API_KEY}" },
       "models": {
         "gemini-group/gemini-4-neon": { "name": "Gemini 4 Neon" },
-        "openai-group/gpt-6.3-astra": { "name": "GPT-6.3 Astra" }
+        "openai-primary/gpt-6.3-astra": { "name": "GPT-6.3 Astra" }
       }
     }
   }

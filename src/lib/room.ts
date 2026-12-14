@@ -252,8 +252,10 @@ export async function command(w: Who, b: Record<string, any>): Promise<Record<st
           console.error("recording not started", String(e));
         }
       }
+      // Never tell parents "Recorded" unless a recording actually started.
+      if (!recording) await patchState(id, { rec: false });
       await sync(s);
-      return { ok: true, recording };
+      return { ok: true, recording, note: recording ? "" : "Live. Not recording: the storage bucket isn't set up yet (REC_S3_* in Vercel)." };
     }
     case "end":
       await sql()`update sessions set status = 'ended', ended_at = now() where id = ${id}`;
