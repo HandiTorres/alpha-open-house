@@ -882,10 +882,22 @@
     return r.json().catch(() => ({}));
   }
 
+  // Browsers only allow sound after a tap, and Safari only counts work done inside the tap itself.
+  // Join is that tap: wake an audio context and play a silent clip now, so the room doesn't need "Tap for sound".
+  function unlockAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { window.__alphaAC = window.__alphaAC || new AC(); window.__alphaAC.resume?.(); }
+      const a = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=");
+      a.play().catch(() => {});
+    } catch {}
+  }
+
   // ---- the live version of every action ----
   const ctaHref = (k) => (CFG.ctas || {})[k] || "";
   const L = {
     doJoin: async () => {
+      unlockAudio(); // inside the tap itself, before any await, so phones count it as the parent's permission to play sound
       const j = local.join; const name = document.getElementById("jn").value.trim() || j.name; const pre = document.getElementById("jq").value.trim();
       const device = innerWidth < 700 ? "phone" : innerWidth < 1100 && matchMedia("(pointer:coarse)").matches ? "tablet" : "desktop";
       const btn = document.querySelector('[data-act="doJoin"]'); if (btn) btn.disabled = true;
