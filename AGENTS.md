@@ -1,3 +1,5 @@
+> **Moved (Dec 15 2026).** This app now lives in [HandiTorres/alpha-sports-prototype](https://github.com/HandiTorres/alpha-sports-prototype) under `live/`, with this history. Vercel deploys from there. This repo is no longer connected to Vercel: changes pushed here do nothing.
+
 # Alpha Sports open house: build spec for coding agents
 
 Read this whole file before writing code. It wins over anything else you assume.

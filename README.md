@@ -1,3 +1,5 @@
+> **Moved (Dec 15 2026).** This app now lives in [HandiTorres/alpha-sports-prototype](https://github.com/HandiTorres/alpha-sports-prototype) under `live/`, with this history. Vercel deploys from there. This repo is no longer connected to Vercel: changes pushed here do nothing.
+
 # alpha-open-house
 
 Our own webinar software for the Alpha Sports Academy Online open house: sign-up, live room, host console, replay, attendance tracking and the AI question helper. The build spec is `AGENTS.md`; phase-by-phase prompts for T3 Code are in `PROMPTS.md`.
