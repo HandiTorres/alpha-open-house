@@ -269,7 +269,7 @@
         ${pub.length ? `<h4 style="margin-top:16px">Answered for everyone</h4>${pub.map((q) => `<div class="q"><div class="meta">${/^(8|11)/.test(q.grade) ? "An" : "A"} ${esc(q.grade)} grade ${esc(q.sport.toLowerCase())} parent asked</div><div class="txt">${esc(q.text)}</div><div class="ans">${esc(q.answer)}</div></div>`).join("")}` : ""}
       </div>
       <div class="foot">${S.qPaused ? `<div class="small muted">Questions are paused for a moment.</div>` : `<textarea id="askbox" data-keep="askbox" rows="2" placeholder="Type your question" ${S.status === "ended" ? "disabled" : ""}></textarea>
-        <div class="row between" style="margin-top:8px"><span></span><button class="btn sm" data-act="ask">Send</button></div>`}</div>`;
+        <div class="row between" style="margin-top:8px"><span class="tiny muted">Other families never see your name.</span><button class="btn sm" data-act="ask">Send</button></div>`}</div>`;
     const agenda = `<div class="body">${secs.map((s, i) => { const first = D.deck.find((d) => d.sec === s); return `<div class="row" style="padding:10px 4px;border-bottom:1px solid #f0f0f5;${i === curSec && live ? "font-weight:700;color:var(--accent)" : i < curSec && live ? "color:var(--muted)" : ""}"><span style="width:52px" class="small">${first.t}</span><span class="grow">${esc(s)}</span>${i === curSec && live ? `<span class="tag blue">Now</span>` : ""}</div>`; }).join("")}<p class="tiny muted" style="margin-top:12px">Missed something? The replay has chapters for each part.</p></div>`;
     const tab = local.sideTab;
     return `<div class="room"><div><div class="stagewrap">${top}${stage("viewer")}</div><div class="belowstage">${below}</div></div>
