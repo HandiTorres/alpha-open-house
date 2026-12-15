@@ -8,7 +8,7 @@ Our own webinar software for the Alpha Sports Academy Online virtual open house.
 
 - Live open house: weekly, maybe twice (Wednesday and Saturday are the working guess), about 45 minutes, one host with slides, parents watching and asking questions.
 - On-demand cut: about 25 to 30 minutes, watched any time after a short form.
-- The only next steps we sell: book a free shadow day, or have the athlete take the free placement test.
+- The only next steps we sell, in this order (Alejandro, Dec 14 2026): the athlete's free placement test first (it leads the funnel, with the education), then a free shadow day, then a call with admissions.
 
 ## Stack (decided)
 
@@ -32,7 +32,7 @@ Taha's site (`alpha-academy-online-web`) is a static Astro build on S3 and Cloud
 /admin/open-house?key=      scorecard per session: states, drop-off by minute and by slide, questions, clicks
 /api/cron/classify          every 10 min: attendance at end + 30 min and end + 24 h, sends events, retries
 /api/cron/reminders         every 5 min: day-before and hour-before events
-/api/test-finished          the placement test calls this; unlocks Jelani when the parent also watched
+/api/test-finished          the placement test calls this; records test_finished_at
 ```
 
 `t` is a personal token per registration. Every view, beat and click ties back to one family.
@@ -54,9 +54,9 @@ Passes: first at end + 30 min, final at end + 24 h. Re-registering resets to reg
 
 Events go through the `events_out` outbox (one per family per session, retried on failure) to Resend and PostHog:
 
-`open_house.registered`, `open_house.day_before`, `open_house.hour_before`, `open_house.attended` {attendance, live_minutes}, `open_house.missed` {next_when_line, next_link}, `open_house.replay_watched` {percent_watched}, `jelani.unlocked`.
+`open_house.registered`, `open_house.day_before`, `open_house.hour_before`, `open_house.attended` {attendance, live_minutes}, `open_house.missed` {next_when_line, next_link}, `open_house.replay_watched` {percent_watched}.
 
-Jelani's mindset session unlocks only when the parent watched the open house (live, replay or on-demand) AND the athlete finished the placement test. Whichever happens second sends it.
+No rewards or unlocks (Alejandro, Dec 14 2026): Jelani's mindset session is not a prize for the test or the shadow day. Families go on because the school is worth it. The `jelani_unlocked_at` column stays in the schema, unused.
 
 Drop-off: the viewer page beats every 15 s; the host marks each slide (button or the N key). That gives drop-off by minute and by slide, plus LiveKit join and leave webhooks as backup.
 
@@ -77,6 +77,7 @@ Drop-off: the viewer page beats every 15 s; the host marks each slide (button or
 `public/demo/app.js` is the UI for every screen, in two modes: demo (fake data in localStorage) and live (window.ALPHA_LIVE set by `src/layouts/Room.astro`; state from `/api/room`, see `src/lib/room.ts`). Change a screen in that one file and both modes follow. Decisions baked into it (Dec 14 2026):
 
 - Four roles: parent, host, moderator, admin. The moderator gets their own link (`?role=mod` on the host page, its own key) and works the question queue so the host never has to.
+- The parent room has one way to talk to the team: the question box (Alejandro, Dec 14 2026). No thumbs up, no raise hand, no "what it costs" button (tuition is on the site and in the deck; we don't hide it, it just isn't a button). One info button stays: Screen time. No "Sent with [kid]'s grade and sport" line under the box: the moderator still sees grade and sport.
 - Parent join: name prefilled from the registration, one question ("Is [kid] watching with you?"), an optional "anything you want us to cover", a sound test. Nothing else; we already have grade, sport and state.
 - Before Go live: the promise, the three things they'll walk out with, the host's camera, and the question box open. No countdown loop.
 - The deck lives in the app (no Google Slides): slides, polls, try-it scenes (90% rule, build your day, screen time unlock), clips and screen share. The host's slide change drives every viewer and logs the slide mark.
@@ -92,9 +93,9 @@ Drop-off: the viewer page beats every 15 s; the host marks each slide (button or
 ## Phases (build in order, one at a time, check each before the next)
 
 0. Setup. Accounts, env vars, `npm run db:migrate`. Done when `/open-house` lists a session you created.
-1. Sign-up, registered page, reminders. Built. Left: final copy from Paper pages B and C, the host video, the Jelani card, phone layout. Done when a real sign-up gets the Resend email with a working calendar file.
+1. Sign-up, registered page, reminders. Built. Left: final copy from Paper pages B and C, the host video, phone layout. Done when a real sign-up gets the Resend email with a working calendar file.
 2. Live room. Built. Left: waiting screen polish, reconnects, phone layout, a co-host, a host login instead of the key link. Done when 5 people on phones watch a 10-minute dry run and the scorecard shows each of them correctly.
-3. Recording, replay and on-demand. Partly built. Left: a recording bucket (Cloudflare R2 or S3) for LiveKit egress, the replay page's state-based buttons and Jelani card (Paper D and J), the on-demand form and player (Paper E). Done when a dry run's recording plays on the replay page and a replay view moves missed to replay_watched.
+3. Recording, replay and on-demand. Partly built. Left: a recording bucket (Cloudflare R2 or S3) for LiveKit egress, the replay page's state-based buttons (Paper D), the on-demand form and player (Paper E). Done when a dry run's recording plays on the replay page and a replay view moves missed to replay_watched.
 4. Reporting. Scorecard built. Left: charts, CSV export, a PostHog dashboard. Done when Alejandro can read one session's drop-off by slide in under a minute.
 5. AI. Built behind TFY_API_KEY. Left: confirm the model ids with GET /models, get the fact sheet in `src/lib/ai.ts` signed off, add a transcript (egress audio to the gateway) for better chapters. Done when the moderator approves 3 drafted answers in a dry run.
 6. Dry run, then the first real session.

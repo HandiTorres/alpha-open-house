@@ -53,13 +53,15 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
       </section>
     )}
 
-    {reg && (cta.shadow || cta.call) && (
+    {reg && (cta.test || cta.shadow || cta.call) && (
       <section class="card" style="background:#0b0b1a;color:#fff">
-        <p class="eyebrow" style="color:#7da2ff;margin-top:0">The next step, when it looks like a fit</p>
-        <h2 style="margin-top:4px;color:#fff">Let your athlete try a real school day with us, from home.</h2>
+        <p class="eyebrow" style="color:#7da2ff;margin-top:0">The next step</p>
+        <h2 style="margin-top:4px;color:#fff">Find out where your athlete really is.</h2>
+        <p style="color:#cbd5e1;margin:6px 0 0">The free placement test takes about 15 minutes at home, and the report comes to you.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
-          {cta.shadow && <a class="btn" href={cta.shadow} data-cta="shadow">Book a shadow day</a>}
-          {cta.call && <a class="btn ghost" style="color:#fff;border-color:#fff" href={cta.call} data-cta="call">Talk to a person first</a>}
+          {cta.test && <a class="btn" href={cta.test} data-cta="test">Start the placement test</a>}
+          {cta.shadow && <a class="btn ghost" style="color:#fff;border-color:#fff" href={cta.shadow} data-cta="shadow">Book a shadow day</a>}
+          {cta.call && <a class="btn ghost" style="color:#fff;border-color:#fff" href={cta.call} data-cta="call">Talk to a person</a>}
         </div>
       </section>
     )}

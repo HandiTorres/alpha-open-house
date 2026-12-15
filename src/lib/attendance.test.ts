@@ -5,7 +5,6 @@ import {
   countCheck,
   dropOffCurve,
   eventForState,
-  jelaniUnlocked,
   passDue,
   slideRetention,
   watchedOpenHouse,
@@ -126,10 +125,3 @@ test("event names match the Resend events", () => {
   assert.equal(eventForState("dropped"), null);
 });
 
-test("Jelani needs watched AND test finished", () => {
-  assert.equal(jelaniUnlocked(true, false), false);
-  assert.equal(jelaniUnlocked(false, true), false);
-  assert.equal(jelaniUnlocked(watchedOpenHouse("live_partial"), true), true);
-  assert.equal(jelaniUnlocked(watchedOpenHouse("missed", 60), true), true);
-  assert.equal(jelaniUnlocked(watchedOpenHouse("missed", 10), true), false);
-});

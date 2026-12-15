@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { sql, type SessionRow } from "../../../lib/db";
-import { classify, passDue, eventForState, jelaniUnlocked, watchedOpenHouse, type AttendanceState } from "../../../lib/attendance";
+import { classify, passDue, eventForState, watchedOpenHouse, type AttendanceState } from "../../../lib/attendance";
 import { emit, deliver, whenLine, sessionVars, ctaVars, type OutEvent } from "../../../lib/events";
 import { env } from "../../../lib/env";
 import { chaptersFor, sessionReadout } from "../../../lib/ai";
@@ -97,10 +97,6 @@ export const GET: APIRoute = async ({ request }) => {
         }
       }
 
-      if (!r.jelani_unlocked_at && jelaniUnlocked(watchedOpenHouse(res.state), !!r.test_finished_at)) {
-        await sql()`update registrants set jelani_unlocked_at = now() where id = ${r.registrant_id}`;
-        await emit({ name: "jelani.unlocked", email: r.email, registrationId: r.id, sessionId: s.id, payload: { session_id: s.id } });
-      }
     }
 
     if (due === "first") {

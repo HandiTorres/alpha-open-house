@@ -206,15 +206,6 @@ export function eventForState(
   }
 }
 
-/**
- * Jelani's session unlocks when BOTH are true (Alejandro, Dec 3-4 2026):
- * the parent watched the open house (live, replay or on-demand) AND the athlete finished the test.
- * Whichever happens second sends it.
- */
-export function jelaniUnlocked(watched: boolean, testFinished: boolean): boolean {
-  return watched && testFinished;
-}
-
 export function watchedOpenHouse(state: AttendanceState, onDemandMaxPct = 0): boolean {
   return (
     state === "live_full" ||

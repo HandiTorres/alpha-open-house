@@ -23,7 +23,7 @@
     scene: 0, layout: "both", mic: true, cam: true, sharing: false, rec: true, locked: false, qPaused: false,
     viewers: [], questions: [], votes: {}, panelOpens: { cost: 0, screen: 0 }, pushed: null, cta: null, spotlight: null,
     thumbs: 0, chat: [{ from: "mod", text: "I'm on questions. I'll send you the most-asked ones as they come in.", at: Date.now() }],
-    settings: { seen: true, thumbs: true, hands: true, answeredPublic: true, lockAfter: 15 }, sim: false, simOwner: null, seq: 1
+    settings: { seen: true, thumbs: false, hands: false, answeredPublic: true, lockAfter: 15 }, sim: false, simOwner: null, seq: 1
   });
   const load = () => { if (LIVE) return null; try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } };
   let S = load() || (LIVE ? { ...fresh(), chat: [], loading: true } : fresh());
@@ -250,7 +250,7 @@
       ${S.cta && live ? `<div class="cta-banner"><div class="grow"><b>${esc(S.cta.label)}</b><div class="small" style="opacity:.85">${esc(S.cta.sub)}</div></div><button class="btn sm" data-act="ctaClick">${S.cta.key === "test" ? "Start" : "Book"}</button></div>` : ""}
       ${onStageInvite ? `<div class="cta-banner" style="background:var(--ink)"><div class="grow"><b>The host invited you to talk.</b><div class="small" style="opacity:.85">Your mic turns on. Your camera stays off unless you turn it on.</div></div><button class="btn sm" data-act="acceptStage">Join with mic</button><button class="btn sm light" data-act="declineStage">Not now</button></div>` : ""}
       <div class="row between wrap-it" style="margin-top:12px;gap:10px">
-        <div class="reacts">${S.settings.thumbs && live ? `<button data-act="thumb" title="Thumbs up">👍</button>` : ""}${S.settings.hands && live ? `<button data-act="hand" title="${me2.handRaised ? "Lower hand" : "Raise hand to ask out loud"}" style="${me2.handRaised ? "background:var(--accent-soft);border-color:var(--accent)" : ""}">✋</button>` : ""}${me2.onStage ? `<button data-act="leaveStage" title="Leave the stage" style="width:auto;padding:0 12px;border-radius:99px;font-size:13px">Leave stage</button>` : ""}</div>
+        <div class="reacts">${me2.onStage ? `<button data-act="leaveStage" title="Leave the stage" style="width:auto;padding:0 12px;border-radius:99px;font-size:13px">Leave stage</button>` : ""}</div>
         <div class="row" style="gap:8px">${Object.entries(D.panels).map(([k, p]) => `<button class="chip ${local.panel === k ? "on" : ""}" data-act="panel" data-k="${k}">${p.icon} ${esc(p.title)}</button>`).join("")}</div>
       </div>
       ${panel ? `<div class="card" style="margin-top:12px"><div class="row between"><h3 style="margin:0">${panel.icon} ${esc(panel.title)}</h3><button class="btn sm light" data-act="panel" data-k="${local.panel}">Close</button></div>${panel.lines.filter((l) => !/^\s*\[/.test(l)).map((l) => `<p style="margin:8px 0 0">${esc(l)}</p>`).join("")}${panel.cta ? `<button class="btn sm" style="margin-top:12px" data-act="ctaClick" data-k="call">${esc(panel.cta)}</button>` : ""}<p class="tiny muted" style="margin-top:10px">The session keeps playing above.</p></div>` : ""}`;
@@ -269,7 +269,7 @@
         ${pub.length ? `<h4 style="margin-top:16px">Answered for everyone</h4>${pub.map((q) => `<div class="q"><div class="meta">${/^(8|11)/.test(q.grade) ? "An" : "A"} ${esc(q.grade)} grade ${esc(q.sport.toLowerCase())} parent asked</div><div class="txt">${esc(q.text)}</div><div class="ans">${esc(q.answer)}</div></div>`).join("")}` : ""}
       </div>
       <div class="foot">${S.qPaused ? `<div class="small muted">Questions are paused for a moment.</div>` : `<textarea id="askbox" data-keep="askbox" rows="2" placeholder="Type your question" ${S.status === "ended" ? "disabled" : ""}></textarea>
-        <div class="row between" style="margin-top:8px"><span class="tiny muted">Sent with ${esc(m.kid)}'s grade and sport</span><button class="btn sm" data-act="ask">Send</button></div>`}</div>`;
+        <div class="row between" style="margin-top:8px"><span></span><button class="btn sm" data-act="ask">Send</button></div>`}</div>`;
     const agenda = `<div class="body">${secs.map((s, i) => { const first = D.deck.find((d) => d.sec === s); return `<div class="row" style="padding:10px 4px;border-bottom:1px solid #f0f0f5;${i === curSec && live ? "font-weight:700;color:var(--accent)" : i < curSec && live ? "color:var(--muted)" : ""}"><span style="width:52px" class="small">${first.t}</span><span class="grow">${esc(s)}</span>${i === curSec && live ? `<span class="tag blue">Now</span>` : ""}</div>`; }).join("")}<p class="tiny muted" style="margin-top:12px">Missed something? The replay has chapters for each part.</p></div>`;
     const tab = local.sideTab;
     return `<div class="room"><div><div class="stagewrap">${top}${stage("viewer")}</div><div class="belowstage">${below}</div></div>
@@ -314,7 +314,7 @@
     const waiting = S.questions.filter((q) => q.status === "live_queue").length;
     return `<div class="pulse"><div class="metric"><span class="tiny muted">In the room</span><b>${r.length}</b><span class="tiny muted">${late} joined late</span></div>
       <div class="metric"><span class="tiny muted">Athletes watching</span><b>${athletes}</b><span class="tiny muted">say hi to them</span></div>
-      <div class="metric"><span class="tiny muted">For you to answer live</span><b>${waiting}</b><span class="tiny muted">👍 ${S.thumbs} · ✋ ${r.filter((v) => v.handRaised).length}</span></div></div>${poll}`;
+      <div class="metric"><span class="tiny muted">For you to answer live</span><b>${waiting}</b></div></div>${poll}`;
   }
 
   function pushRow() {
@@ -525,7 +525,7 @@
   }
 
   function aMessages() {
-    const rows = [["When they register", "Email", "Your link, add to calendar"], ["Day before", "Email", "What you'll walk out with + your link"], ["1 hour before", "Email", "Starting in an hour"], ["30 minutes before", "Text (if they opted in)", "Link only. Waiting on the texting number."], ["Within 1 hour, came live", "Email", "Your recording, your next step, answers to questions we didn't get to"], ["Within 2 hours, missed it", "Email + evening text", "We saved it for you"], ["Day 2, came live, no test yet", "Email", "Placement test"], ["Day 5, no shadow day yet", "Email", "Shadow day"], ["Watched + test finished", "Email", "Jelani's mindset session unlocks"]];
+    const rows = [["When they register", "Email", "Your link, add to calendar"], ["Day before", "Email", "What you'll walk out with + your link"], ["1 hour before", "Email", "Starting in an hour"], ["30 minutes before", "Text (if they opted in)", "Link only. Waiting on the texting number."], ["Within 1 hour, came live", "Email", "Your recording, your next step, answers to questions we didn't get to"], ["Within 2 hours, missed it", "Email + evening text", "We saved it for you"], ["Day 2, came live, no test yet", "Email", "Placement test"], ["Day 5, no shadow day yet", "Email", "Shadow day"]];
     return `<h2>Emails and texts</h2><p class="muted">Already built in Resend (switched off until alphasports.school is verified). The room sends the events; Resend sends the messages.</p>
       <div class="card" style="padding:0;overflow-x:auto"><table class="t"><tr><th>When</th><th>Channel</th><th>What</th></tr>${rows.map((r) => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</table></div>`;
   }
@@ -534,7 +534,7 @@
     const st = LIVE ? local.admin.report?.settings || {} : S.settings;
     const tg = (k, l, d) => `<label class="row between" style="padding:12px 0;border-bottom:1px solid #f0f0f5;cursor:pointer"><span><b>${l}</b><div class="small muted">${d}</div></span><input type="checkbox" style="width:auto" data-act="setting" data-k="${k}" ${st[k] ? "checked" : ""}/></label>`;
     return `<div class="row between wrap-it"><h2>Settings</h2>${LIVE ? sessionPicker() : ""}</div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
-      <div class="card"><h3>In the room</h3>${tg("seen", "Show 👀 seen to parents", "On as a test. Turn it off if parents start watching their question status instead of the session.")}${tg("thumbs", "Thumbs up", "The only reaction. No emoji bar.")}${tg("hands", "Raise hand", "Lets a parent ask out loud if the host invites them on stage.")}${tg("answeredPublic", "Show typed answers to everyone", "Only answers the moderator marks for everyone. Names are never shown.")}</div>
+      <div class="card"><h3>In the room</h3>${tg("seen", "Show 👀 seen to parents", "On as a test. Turn it off if parents start watching their question status instead of the session.")}${tg("answeredPublic", "Show typed answers to everyone", "Only answers the moderator marks for everyone. Names are never shown.")}</div>
       <div class="card"><h3>Replay video</h3><p class="small muted">What families get in the follow-up emails ("watch the recording"). The room's own recording lands here automatically once recording storage is set. Until then, paste a YouTube link (unlisted is fine) or an .mp4 link.</p>
         <input id="replayurl" data-keep="replayurl" placeholder="https://youtu.be/..." value="${esc(LIVE ? local.admin.report?.replayUrl || "" : S.replayUrl || "")}" />
         <button class="btn sm" style="margin-top:10px" data-act="saveReplay">Save replay link</button></div>
@@ -1051,10 +1051,8 @@
       if (s.status === "live") {
         const pool = s.viewers.filter((v) => !v.id.startsWith("me_") && !v.left && !v.removed);
         if (tick % 4 === 0 && pool.length) { const v = pick(pool); const sq = D.sampleQuestions[s.questions.filter((q) => !q.by.startsWith("me_")).length % D.sampleQuestions.length]; const q = newQ(s, v, sq.text, sq.topic, sq.draft || null); if (sq.dupOf !== undefined) { const orig = s.questions.find((x) => x.text === D.sampleQuestions[sq.dupOf].text); if (orig) q.dupOf = orig.id; } s.questions.push(q); }
-        if (Math.random() < 0.35) { s.thumbs++; setTimeout(() => react("👍"), 0); }
-        if (tick % 9 === 0 && pool.length) pick(pool).handRaised = true;
         if (D.deck[s.scene].kind === "poll" && pool.length) pool.slice(0, 3 + (tick % 5)).forEach((v, k) => { if (s.votes[v.id] === undefined) s.votes[v.id] = [1, 2, 1, 0, 2, 1][(k + tick) % 6]; });
-        if (Math.random() < 0.15) s.panelOpens[pick(["cost", "screen"])]++;
+        if (Math.random() < 0.15) s.panelOpens.screen = (s.panelOpens.screen || 0) + 1;
         if (tick % 14 === 0 && pool.length > 20) pick(pool).left = true;
       }
     });

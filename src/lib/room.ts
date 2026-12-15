@@ -26,7 +26,8 @@ type Reg = {
 const DEFAULT_STATE = {
   scene: 0, layout: "both", mic: true, cam: true, sharing: false, rec: true, locked: false, qPaused: false,
   cta: null, spotlight: null, pushed: null,
-  settings: { seen: true, thumbs: true, hands: true, answeredPublic: true, lockAfter: 15 },
+  // Thumbs up and raise hand are cut (Alejandro, Dec 14 2026): the question box is how parents talk to the team.
+  settings: { seen: true, thumbs: false, hands: false, answeredPublic: true, lockAfter: 15 },
 };
 
 const TOPIC_LABEL: Record<string, string> = {
@@ -197,7 +198,7 @@ export async function command(w: Who, b: Record<string, any>): Promise<Record<st
         await sync(s);
         return { ok: true };
       case "thumb":
-        if (s.room_state?.settings?.thumbs === false) return { ok: true };
+        if ((s.room_state?.settings?.thumbs ?? DEFAULT_STATE.settings.thumbs) === false) return { ok: true };
         await sql()`update sessions set thumbs = thumbs + 1 where id = ${id}`;
         await broadcast(s.room_name, "react", { e: "👍" }).catch(() => {});
         return { ok: true };

@@ -8,7 +8,7 @@
  *
  * Event names are the ones already created in the Alpha Sports Resend account (Dec 4 2026):
  * open_house.registered, open_house.day_before, open_house.hour_before, open_house.attended,
- * open_house.missed, open_house.replay_watched, jelani.unlocked (plus lead.created, test.*,
+ * open_house.missed, open_house.replay_watched (plus lead.created, test.*,
  * shadow_day.*, deposit.paid, which other parts of the funnel send).
  */
 import { sql } from "./db";
@@ -22,8 +22,7 @@ export type EventName =
   | "open_house.hour_before"
   | "open_house.attended"
   | "open_house.missed"
-  | "open_house.replay_watched"
-  | "jelani.unlocked";
+  | "open_house.replay_watched";
 
 export interface OutEvent {
   name: EventName;
