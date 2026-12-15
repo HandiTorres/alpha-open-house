@@ -21,6 +21,8 @@ const { title, config, media = true } = Astro.props;
     <script is:inline define:vars={{ config }}>window.ALPHA_LIVE = config;</script>
     <script is:inline src="/demo/data.js"></script>
     <script is:inline src="/demo/app.js"></script>
+    {config.role === "viewer" && <script is:inline src="/t.js" data-site="open-house" async></script>}
+    <slot />
     {media && <script>
       import * as LK from "livekit-client";
       (window as any).LK = LK;

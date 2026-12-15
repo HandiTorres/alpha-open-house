@@ -1,0 +1,65 @@
+---
+// Every open house side by side, plus every question parents asked (filter by topic).
+import Admin from "../../layouts/Admin.astro";
+import { adminGate } from "../../lib/adminauth";
+import { ensureSchema } from "../../lib/track";
+import { openHouses, questions, rangeFrom } from "../../lib/metrics";
+import { num, pct, when, name } from "../../lib/fmt";
+const gate = adminGate(Astro);
+if (gate) return gate;
+await ensureSchema();
+const range = rangeFrom(Astro.url.searchParams, 90);
+const topic = Astro.url.searchParams.get("topic");
+const [rows, qs] = await Promise.all([openHouses(range), questions(range, topic)]);
+const t = rows.reduce((a, r) => ({ registered: a.registered + r.registered, showed: a.showed + r.showed, stayed: a.stayed + r.stayed, replay: a.replay + r.replay, q: a.q + r.questions }),
+  { registered: 0, showed: 0, stayed: 0, replay: 0, q: 0 });
+const LABEL: Record<string, string> = { tuition_cost: "Cost", academics_how_it_works: "Academics", schedule_time: "Schedule", athletics_training: "Athletics",
+  screen_time: "Screen time", ncaa_college: "NCAA", social_community: "Community", enrollment_next_steps: "Enrollment", tech_setup: "Tech", other: "Other" };
+const topics = Object.entries(qs.reduce((a: Record<string, number>, q) => ((a[q.topic] = (a[q.topic] ?? 0) + 1), a), {}));
+const base = `?from=${range.from}&to=${range.to}`;
+---
+<Admin title="Open houses" active="open-houses" range={range}>
+  <div class="head"><div>
+    <div class="label">The webinar</div>
+    <h1>Open houses</h1>
+    <div class="sub">Each live session: who signed up, who came, who stayed, the replay, questions and next-step clicks. For the minute-by-minute curve and drop-off by slide, open the session in <a href="/admin/open-house">Run an open house</a> and pick Report.</div>
+  </div></div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Sessions</div><div class="v">{num(rows.length)}</div></div>
+    <div class="kpi"><div class="label">Registered</div><div class="v">{num(t.registered)}</div></div>
+    <div class="kpi"><div class="label">Showed up live</div><div class="v">{num(t.showed)}<small>{pct(t.registered ? Math.round((t.showed / t.registered) * 1000) / 10 : null)}</small></div></div>
+    <div class="kpi"><div class="label">Stayed to the end</div><div class="v">{num(t.stayed)}<small>{pct(t.showed ? Math.round((t.stayed / t.showed) * 1000) / 10 : null)} of those who came</small></div></div>
+    <div class="kpi"><div class="label">Watched the replay</div><div class="v">{num(t.replay)}</div></div>
+    <div class="kpi"><div class="label">Questions</div><div class="v">{num(t.q)}</div></div>
+  </div>
+
+  <div class="card scroll">
+    <h2>Each session</h2>
+    <div class="sub">Show rate = came live / registered. Stay rate = stayed to the end / came live. Clicks are unique families.</div>
+    {rows.length ? (
+      <table>
+        <tr><th>When (Central)</th><th>Host</th><th class="n">Registered</th><th class="n">Came</th><th class="n">Show rate</th><th class="n">Stayed</th><th class="n">Stay rate</th>
+          <th class="n">Missed</th><th class="n">Replay</th><th class="n">Questions</th><th class="n">Test</th><th class="n">Shadow</th><th class="n">Call</th></tr>
+        {rows.map((r) => (
+          <tr><td>{when(r.starts_at)} <span class="tag">{r.status}</span></td><td>{r.host_name ?? "–"}</td><td class="n">{num(r.registered)}</td><td class="n">{num(r.showed)}</td>
+            <td class="n">{pct(r.showRate)}</td><td class="n">{num(r.stayed)}</td><td class="n">{pct(r.stayRate)}</td><td class="n">{num(r.missed)}</td><td class="n">{num(r.replay)}</td>
+            <td class="n">{num(r.questions)}</td><td class="n">{num(r.test_clicks)}</td><td class="n">{num(r.shadow_clicks)}</td><td class="n">{num(r.call_clicks)}</td></tr>
+        ))}
+      </table>
+    ) : <div class="empty">No open houses in this period.</div>}
+  </div>
+
+  <div class="card">
+    <div class="head"><div><h2>What parents asked</h2><div class="sub">Every question from the room, newest first. Topics are read by AI when the question comes in.</div></div>
+      <div class="tabs"><a class={`chip ${!topic ? "on" : ""}`} href={base}>All {qs.length && !topic ? `(${qs.length})` : ""}</a>
+        {topics.map(([k, v]) => <a class={`chip ${topic === k ? "on" : ""}`} href={`${base}&topic=${k}`}>{LABEL[k] ?? k} ({v})</a>)}</div></div>
+    {qs.length ? (
+      <table>
+        <tr><th>When</th><th>Question</th><th>Topic</th><th>From</th><th>Answered</th></tr>
+        {qs.map((q) => <tr><td class="tiny">{when(q.created_at)}</td><td>{q.body}</td><td><span class="tag blue">{LABEL[q.topic] ?? q.topic}</span></td>
+          <td class="tiny">{name(q)}{q.grade ? `, ${q.grade}` : ""}</td><td>{q.answer ? <span class="tag green">Yes</span> : q.q_state === "answered_live" ? <span class="tag green">Live</span> : <span class="tag amber">Not yet</span>}</td></tr>)}
+      </table>
+    ) : <div class="empty">No questions in this period.</div>}
+  </div>
+</Admin>

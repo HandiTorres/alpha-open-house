@@ -1,0 +1,82 @@
+---
+// Texts: every thread with every family, the read on each reply, and the ones waiting on a person.
+import Admin from "../../../layouts/Admin.astro";
+import { adminGate } from "../../../lib/adminauth";
+import { ensureSchema } from "../../../lib/track";
+import { textTotals, textThreads, rangeFrom } from "../../../lib/metrics";
+import { INTENT_LABEL } from "../../../lib/textread";
+import { sql } from "../../../lib/db";
+import { num, pct, ago, phoneFmt, name, athlete } from "../../../lib/fmt";
+const gate = adminGate(Astro);
+if (gate) return gate;
+await ensureSchema();
+const range = rangeFrom(Astro.url.searchParams);
+const show = Astro.url.searchParams.get("show") ?? "needs_person";
+const q = Astro.url.searchParams.get("q") ?? "";
+const [t, threads, last] = await Promise.all([textTotals(range), textThreads(show, q), sql()`select max(at) as at, max(provider) as provider from sms_messages`]);
+const lastAt = (last as any[])[0]?.at;
+const intentMax = Math.max(...t.intents.map((i: any) => i.n), 1);
+const tab = (k: string, label: string) => `<a class="chip ${show === k ? "on" : ""}" href="?show=${k}&from=${range.from}&to=${range.to}">${label}</a>`;
+---
+<Admin title="Texts" active="texts" range={range}>
+  <div class="head"><div>
+    <div class="label">Tessa's number</div>
+    <h1>Texts</h1>
+    <div class="sub">Every text in and out, one thread per family. Each reply gets a read: what they want, what it's about, and whether a person needs to answer. Last text received: {lastAt ? ago(lastAt) : "none yet"}.</div>
+  </div></div>
+
+  {!lastAt && <div class="empty">No texts yet. Texts land here from Tessa's system (POST to <span class="mono">/api/ingest/sms</span> with an ingest key) or straight from a Twilio number (<span class="mono">/api/hooks/sms</span>). See <a href="/admin/setup">Setup</a>.</div>}
+
+  <div class="kpis">
+    <div class="kpi blue"><div class="label">Waiting on a person</div><div class="v">{num(t.needsPerson)}</div></div>
+    <div class="kpi"><div class="label">Families texted</div><div class="v">{num(t.texted)}</div></div>
+    <div class="kpi"><div class="label">Wrote back</div><div class="v">{num(t.repliedFamilies)}<small>{pct(t.replyRate)}</small></div></div>
+    <div class="kpi"><div class="label">Delivered</div><div class="v">{pct(t.deliveryRate)}<small>{num(t.failed)} failed</small></div></div>
+    <div class="kpi"><div class="label">Median wait for us</div><div class="v">{t.medianReplyMinutes == null ? "–" : t.medianReplyMinutes}<small>min</small></div></div>
+    <div class="kpi"><div class="label">Opted out</div><div class="v">{num(t.optouts)}<small>{pct(t.optoutRate)}</small></div></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h2>What parents are saying</h2>
+      <div class="sub">The read on every reply in this period.</div>
+      {t.intents.length ? (
+        <div class="bars">
+          {t.intents.map((i: any) => <div class="b"><div>{INTENT_LABEL[i.intent] ?? i.intent}</div><div class="track"><div class="fill" style={`width:${Math.max(2, Math.round((i.n / intentMax) * 100))}%`}></div></div><div class="val">{num(i.n)}</div></div>)}
+        </div>
+      ) : <div class="empty">No replies in this period.</div>}
+    </div>
+    <div class="card">
+      <h2>The reads that matter</h2>
+      <div class="sub">What to check after every send.</div>
+      <table>
+        <tr><td><b>Reply rate</b></td><td>Families who wrote back after our first text. The best sign a text landed.</td></tr>
+        <tr><td><b>Waiting on a person</b></td><td>Last word is the parent's and it needs a human. Should be near zero by end of day.</td></tr>
+        <tr><td><b>Median wait</b></td><td>How long a parent waits for our answer. Under 15 minutes in business hours.</td></tr>
+        <tr><td><b>Opt-outs</b></td><td>Above 2% of a send means the text felt like spam. Rewrite it.</td></tr>
+        <tr><td><b>Delivered</b></td><td>Below 95% means carrier filtering or bad numbers. Check the failed ones.</td></tr>
+        <tr><td><b>Next step after a text</b></td><td>Did they start the test or book within 3 days. Shows on each family's page.</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card scroll">
+    <div class="head">
+      <div class="tabs" set:html={tab("needs_person", `Waiting on a person (${t.needsPerson})`) + tab("replied", "Wrote back") + tab("all", "All threads") + tab("optout", "Opted out")}></div>
+      <form method="get" class="row"><input type="hidden" name="show" value={show} /><input type="search" name="q" value={q} placeholder="Name, phone, words" /><button class="btn ghost">Search</button></form>
+    </div>
+    {threads.length ? (
+      <table style="margin-top:10px">
+        <tr><th>Family</th><th>Last message</th><th>Read</th><th class="n">Messages</th><th>When</th></tr>
+        {threads.map((th) => (
+          <tr>
+            <td><a href={`/admin/texts/${encodeURIComponent(th.phone)}`}><b>{th.rid ? name(th) : phoneFmt(th.phone)}</b></a><div class="tiny muted">{th.rid ? `${phoneFmt(th.phone)} · ${athlete(th)}` : "Not matched to a family yet"}</div></td>
+            <td>{th.last_dir === "in" ? <span class="tag amber">Parent</span> : <span class="tag">Us</span>} <span class="tiny">{String(th.last_body ?? "").slice(0, 140)}</span></td>
+            <td>{th.opted_out ? <span class="tag red">Opted out</span> : th.last_read ? <><span class="tag blue">{INTENT_LABEL[th.last_read.intent] ?? th.last_read.intent}</span> {th.last_read.needs_person && th.last_dir === "in" && th.open_in ? <span class="tag amber">Needs a person</span> : null}<div class="tiny muted">{th.last_read.summary}</div></> : th.inbound ? <span class="tag">Not read yet</span> : null}</td>
+            <td class="n">{num(th.messages)}</td><td class="tiny">{ago(th.last_at)}</td>
+          </tr>
+        ))}
+      </table>
+    ) : <div class="empty" style="margin-top:10px">{show === "needs_person" ? "Nobody is waiting on a person. Nice." : "No threads here."}</div>}
+  </div>
+</Admin>

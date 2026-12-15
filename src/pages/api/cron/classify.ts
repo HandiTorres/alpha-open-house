@@ -4,6 +4,8 @@ import { classify, passDue, eventForState, watchedOpenHouse, type AttendanceStat
 import { emit, deliver, whenLine, sessionVars, ctaVars, type OutEvent } from "../../../lib/events";
 import { env } from "../../../lib/env";
 import { chaptersFor, sessionReadout } from "../../../lib/ai";
+import { ensureSchema } from "../../../lib/track";
+import { readPendingTexts } from "../../../lib/textread";
 
 /**
  * Runs every 10 minutes (vercel.json). For each ended session:
@@ -129,5 +131,9 @@ export const GET: APIRoute = async ({ request }) => {
     await deliver(e.id, { name: e.name, email: e.email, registrationId: e.registration_id, sessionId: e.session_id, payload: e.payload });
   }
 
-  return new Response(JSON.stringify({ ok: true, report, retried: retry.length }), { headers: { "content-type": "application/json" } });
+  // Read new texts from parents (intent, topic, needs a person).
+  await ensureSchema();
+  const textsRead = await readPendingTexts(25).catch(() => 0);
+
+  return new Response(JSON.stringify({ ok: true, report, retried: retry.length, textsRead }), { headers: { "content-type": "application/json" } });
 };

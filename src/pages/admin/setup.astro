@@ -1,0 +1,144 @@
+---
+// What's connected, the URLs and keys other systems need, enrollment imports, and the API and Claude connection.
+import Admin from "../../layouts/Admin.astro";
+import { adminGate } from "../../lib/adminauth";
+import { ensureSchema, MILESTONES } from "../../lib/track";
+import { sql } from "../../lib/db";
+import { env } from "../../lib/env";
+import { ago, when } from "../../lib/fmt";
+const gate = adminGate(Astro);
+if (gate) return gate;
+await ensureSchema();
+const has = (k: string) => !!process.env[k];
+const one = async (q: Promise<unknown>) => ((await q) as any[])[0] ?? {};
+const [em, tx, st, ms, keys, imports] = await Promise.all([
+  one(sql()`select max(at) as at, count(*)::int as n from email_events`),
+  one(sql()`select max(at) as at, count(*)::int as n from sms_messages`),
+  one(sql()`select max(at) as at, count(*)::int as n from site_events`),
+  one(sql()`select max(created_at) as at, count(*)::int as n from milestones`),
+  sql()`select id, name, kind, last4, created_at, last_used_at, revoked_at from api_keys order by revoked_at nulls first, created_at desc` as Promise<any[]>,
+  sql()`select * from imports order by created_at desc limit 10` as Promise<any[]>,
+]);
+const origin = env.siteUrl();
+const status = (ok: boolean, text: string) => ({ ok, text });
+const rows = [
+  ["Database (Neon)", status(true, "Connected. Every number lives here."), "–"],
+  ["Emails: sending", status(has("RESEND_API_KEY"), has("RESEND_API_KEY") ? "RESEND_API_KEY is set" : "Add RESEND_API_KEY in Vercel once alphasports.school is verified in Resend"), "–"],
+  ["Emails: opens, clicks, bounces", status(has("RESEND_WEBHOOK_SECRET"), has("RESEND_WEBHOOK_SECRET") ? "Webhook secret is set" : "Add the Resend webhook below, then RESEND_WEBHOOK_SECRET in Vercel"), em.at ? `${em.n} events, last ${ago(em.at)}` : "none yet"],
+  ["Texts from Tessa's system", status(!!tx.at, tx.at ? "Receiving" : "Needs an ingest key (below) and Tessa's system posting to /api/ingest/sms"), tx.at ? `${tx.n} texts, last ${ago(tx.at)}` : "none yet"],
+  ["Texts from a Twilio number", status(has("TWILIO_AUTH_TOKEN"), has("TWILIO_AUTH_TOKEN") ? "TWILIO_AUTH_TOKEN is set" : "Only if we use our own Twilio number: add TWILIO_AUTH_TOKEN"), "–"],
+  ["Reading text replies (AI)", status(has("TFY_API_KEY"), has("TFY_API_KEY") ? "On, every 10 minutes" : "Add TFY_API_KEY"), "–"],
+  ["Site tracking", status(!!st.at, st.at ? "Receiving" : "Add the script tag (Site page) to the Alpha site"), st.at ? `${st.n} events, last ${ago(st.at)}` : "none yet"],
+  ["Test, shadow day, CRM steps", status(!!ms.at, ms.at ? "Receiving" : "Needs the test, booking tool and CRM to post to /api/ingest/event, or a CSV import below"), ms.at ? `${ms.n} steps, last ${ago(ms.at)}` : "none yet"],
+  ["PostHog (a copy)", status(has("POSTHOG_KEY"), has("POSTHOG_KEY") ? "Gets the six open house events" : "Optional: add POSTHOG_KEY for a copy"), "–"],
+] as [string, { ok: boolean; text: string }, string][];
+---
+<Admin title="Setup" active="setup">
+  <div class="head"><div>
+    <div class="label">Plumbing</div>
+    <h1>Setup, keys and imports</h1>
+    <div class="sub">What's feeding the admin, the addresses other systems send to, keys for the API and Claude, and CSV imports for enrollments.</div>
+  </div></div>
+
+  <div class="card scroll">
+    <h2>What's connected</h2>
+    <table><tr><th>Source</th><th>Status</th><th>Data so far</th></tr>
+      {rows.map(([k, s, d]) => <tr><td><b>{k}</b></td><td><span class={`tag ${s.ok ? "green" : "amber"}`}>{s.ok ? "On" : "To do"}</span> <span class="tiny">{s.text}</span></td><td class="tiny">{d}</td></tr>)}
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Keys</h2>
+    <div class="sub">Read keys open the API and the Claude connection (one per person, so you can turn one off). Ingest keys let another system send us texts and next steps. A key shows once, right here, when you make it.</div>
+    <form id="mk" class="row" style="flex-wrap:wrap">
+      <input type="text" name="name" placeholder="Who or what uses it (e.g. Arpan's Claude)" style="min-width:280px" />
+      <select name="kind"><option value="read">Read (API and Claude)</option><option value="ingest">Ingest (Tessa, the test, the CRM)</option></select>
+      <button class="btn">Make a key</button>
+    </form>
+    <div id="newkey"></div>
+    {(keys as any[]).length ? (
+      <table style="margin-top:12px"><tr><th>Name</th><th>Kind</th><th>Ends in</th><th>Made</th><th>Last used</th><th></th></tr>
+        {(keys as any[]).map((k) => <tr style={k.revoked_at ? "opacity:.45" : ""}><td>{k.name}</td><td><span class="tag">{k.kind}</span></td><td class="mono">…{k.last4}</td><td class="tiny">{when(k.created_at)}</td>
+          <td class="tiny">{k.last_used_at ? ago(k.last_used_at) : "never"}</td><td>{k.revoked_at ? <span class="tiny">turned off</span> : <button class="btn ghost" data-revoke={k.id}>Turn off</button>}</td></tr>)}
+      </table>
+    ) : <div class="empty" style="margin-top:12px">No keys yet.</div>}
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h2>Ask Claude (MCP)</h2>
+      <div class="sub">In Claude: Settings, Connectors, Add custom connector. Paste this URL with a read key in place of KEY. Then ask things like "How did Wednesday's open house do?" or "Who's waiting on a text reply?"</div>
+      <pre>{`${origin}/mcp?key=KEY`}</pre>
+      <div class="tiny muted" style="margin-top:8px">Claude Code: <span class="mono">claude mcp add --transport http alpha-live {origin}/mcp --header "Authorization: Bearer KEY"</span></div>
+    </div>
+    <div class="card">
+      <h2>API (read only)</h2>
+      <div class="sub">Header <span class="mono">Authorization: Bearer KEY</span>. Dates as ?from=YYYY-MM-DD&amp;to=YYYY-MM-DD (default: last 30 days).</div>
+      <pre>{[
+        `GET ${origin}/api/v1/funnel`,
+        `GET ${origin}/api/v1/open-houses`,
+        `GET ${origin}/api/v1/sessions/{id}`,
+        `GET ${origin}/api/v1/questions?topic=tuition_cost`,
+        `GET ${origin}/api/v1/emails`,
+        `GET ${origin}/api/v1/texts?show=needs_person`,
+        `GET ${origin}/api/v1/texts/{phone}`,
+        `GET ${origin}/api/v1/site`,
+        `GET ${origin}/api/v1/families?q=&state=missed`,
+        `GET ${origin}/api/v1/families/{id}`,
+      ].join("\n")}</pre>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Where other systems send data</h2>
+    <table>
+      <tr><td><b>Resend webhook</b><div class="tiny muted">Resend, Webhooks, Add: all email events. Turn on open and click tracking on the domain.</div></td><td><pre>{`${origin}/api/hooks/resend`}</pre></td></tr>
+      <tr><td><b>Texts from Tessa's system</b><div class="tiny muted">Every text in and out, as it happens. Ingest key.</div></td><td><pre>{`POST ${origin}/api/ingest/sms
+Authorization: Bearer <ingest key>
+{"direction":"in","phone":"+15125550123","body":"Is the shadow day free?",
+ "at":"2026-12-15T16:00:00Z","id":"msg_123","provider":"tessa"}`}</pre></td></tr>
+      <tr><td><b>Twilio number</b><div class="tiny muted">Only if we text from our own Twilio number: incoming messages and status callbacks.</div></td><td><pre>{`${origin}/api/hooks/sms`}</pre></td></tr>
+      <tr><td><b>Placement test, shadow day, CRM</b><div class="tiny muted">One call per step. Types: {MILESTONES.join(", ")}.</div></td><td><pre>{`POST ${origin}/api/ingest/event
+Authorization: Bearer <ingest key>
+{"type":"test_started","email":"parent@example.com","at":"2026-12-15T16:00:00Z",
+ "id":"attempt_88","source":"test"}`}</pre></td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Import enrollments or next steps (CSV)</h2>
+    <div class="sub">Paste an export from the CRM. Columns: <span class="mono">email, phone, status</span> (or <span class="mono">type</span>), <span class="mono">date, id</span>. Status words like enrolled, deposit, paid, applied, withdrawn are understood. Re-importing the same rows doesn't double count.</div>
+    <form id="imp">
+      <textarea name="csv" rows="8" placeholder={"email,phone,status,date,id\nparent@example.com,5125550123,enrolled,2026-12-20,stu_123"}></textarea>
+      <div class="row" style="margin-top:8px;flex-wrap:wrap">
+        <span class="tiny muted">Rows with no status count as</span>
+        <select name="default_type"><option value="">(skip them)</option>{MILESTONES.map((m) => <option value={m}>{m}</option>)}</select>
+        <input type="text" name="source" value="crm" style="width:120px" />
+        <button class="btn">Import</button><span id="impres" class="tiny"></span>
+      </div>
+    </form>
+    {(imports as any[]).length > 0 && <table style="margin-top:12px"><tr><th>When</th><th class="n">Rows</th><th class="n">Saved</th><th>Notes</th></tr>
+      {(imports as any[]).map((i) => <tr><td class="tiny">{when(i.created_at)}</td><td class="n">{i.rows_in}</td><td class="n">{i.rows_saved}</td><td class="tiny">{i.note ?? ""}</td></tr>)}</table>}
+  </div>
+
+  <script is:inline>
+    const post = (b) => fetch("/api/admin-track", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json());
+    document.getElementById("mk").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const r = await post({ action: "create_key", name: f.get("name"), kind: f.get("kind") });
+      const box = document.getElementById("newkey");
+      if (!r.ok) { box.innerHTML = `<p class="tiny">${r.error}</p>`; return; }
+      box.innerHTML = `<div class="callout" style="margin-top:12px">Copy this now, it won't show again. <b>${r.name}</b> (${r.kind}):<pre id="kv"></pre></div>`;
+      document.getElementById("kv").textContent = r.key;
+    });
+    document.querySelectorAll("[data-revoke]").forEach((b) => b.addEventListener("click", async () => { await post({ action: "revoke_key", id: b.dataset.revoke }); location.reload(); }));
+    document.getElementById("imp").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target), out = document.getElementById("impres");
+      out.textContent = "Importing…";
+      const r = await post({ action: "import_csv", csv: f.get("csv"), default_type: f.get("default_type") || null, source: f.get("source") });
+      out.textContent = r.error ? r.error : `${r.saved} saved, ${r.duplicates} already there${r.errors?.length ? `, ${r.errors.length} skipped: ${r.errors.slice(0, 3).join("; ")}` : ""}`;
+    });
+  </script>
+</Admin>

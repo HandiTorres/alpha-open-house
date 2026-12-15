@@ -1,19 +1,19 @@
 import type { APIRoute } from "astro";
-import { sql } from "../../lib/db";
 import { env } from "../../lib/env";
+import { ensureSchema, keyOk, recordMilestone } from "../../lib/track";
 
 /**
- * Called by whoever builds the placement test when an athlete finishes it:
- *   POST { email } with header x-admin-key: ADMIN_KEY
- * Records test_finished_at, so reports and follow-ups know who already took the test.
- * (Jelani's session is no longer a reward for finishing it: Alejandro, Dec 14 2026.)
+ * Kept for whoever builds the placement test (the newer, general endpoint is /api/ingest/event):
+ *   POST { email } with header x-admin-key: ADMIN_KEY, or Authorization: Bearer <ingest key>
+ * Records a test_finished step (and test_finished_at on the family).
  */
 export const POST: APIRoute = async ({ request }) => {
-  if (request.headers.get("x-admin-key") !== env.adminKey()) return new Response(null, { status: 401 });
-  const { email } = (await request.json().catch(() => ({}))) as { email?: string };
+  let admin = false;
+  try { admin = request.headers.get("x-admin-key") === env.adminKey(); } catch { admin = false; }
+  if (!admin && !(await keyOk(request, "ingest"))) return new Response(null, { status: 401 });
+  const { email, at, id } = (await request.json().catch(() => ({}))) as { email?: string; at?: string; id?: string };
   if (!email) return new Response(null, { status: 400 });
-  const [p] = (await sql()`
-    update registrants set test_finished_at = coalesce(test_finished_at, now())
-    where email = ${email.toLowerCase()} returning id`) as { id: string }[];
-  return new Response(JSON.stringify({ ok: true, registrant: !!p }), { headers: { "content-type": "application/json" } });
+  await ensureSchema();
+  const r = await recordMilestone({ type: "test_finished", email, at, ext_id: id, source: "test" });
+  return new Response(JSON.stringify(r), { status: r.ok ? 200 : 400, headers: { "content-type": "application/json" } });
 };

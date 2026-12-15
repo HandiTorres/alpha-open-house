@@ -1,0 +1,63 @@
+---
+// One family: everything we know, as one timeline.
+import Admin from "../../../layouts/Admin.astro";
+import { adminGate } from "../../../lib/adminauth";
+import { ensureSchema, MILESTONE_LABEL, MILESTONES } from "../../../lib/track";
+import { family } from "../../../lib/metrics";
+import { when, name, athlete, phoneFmt, num } from "../../../lib/fmt";
+const gate = adminGate(Astro);
+if (gate) return gate;
+await ensureSchema();
+const id = Astro.params.id ?? "";
+const d = /^[0-9a-f-]{36}$/.test(id) ? await family(id) : null;
+if (!d) return new Response("Family not found", { status: 404 });
+const f = d.family;
+const KIND: Record<string, string> = { "open house": "blue", email: "", text: "amber", site: "", "next step": "green", question: "blue", button: "blue", family: "" };
+const opens = d.emails.filter((e: any) => e.type === "opened").length;
+const clicks = d.emails.filter((e: any) => e.type === "clicked").length;
+---
+<Admin title={name(f)} active="families">
+  <div class="head"><div>
+    <div class="label"><a href="/admin/families">Families</a> / one family</div>
+    <h1>{name(f)}</h1>
+    <div class="sub">{athlete(f)} · {f.email}{f.mobile ? ` · ${phoneFmt(f.mobile)}` : ""}{f.us_state ? ` · ${f.us_state}` : ""} · first seen {when(f.created_at)}{f.source ? ` from ${f.source}` : ""}</div>
+  </div>
+  <div class="row">{f.mobile && <a class="btn ghost" href={`/admin/texts/${encodeURIComponent(f.mobile)}`}>Text thread</a>}</div></div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Open houses</div><div class="v">{num(d.registrations.length)}</div></div>
+    <div class="kpi"><div class="label">Questions asked</div><div class="v">{num(d.questions.length)}</div></div>
+    <div class="kpi"><div class="label">Emails opened / clicked</div><div class="v">{num(opens)}<small>/ {num(clicks)}</small></div></div>
+    <div class="kpi"><div class="label">Texts</div><div class="v">{num(d.texts.length)}</div></div>
+    <div class="kpi"><div class="label">Pages viewed</div><div class="v">{num(d.site.pageviews)}</div></div>
+    <div class="kpi blue"><div class="label">Next steps</div><div class="v">{num(d.steps.length)}</div></div>
+  </div>
+
+  <div class="grid split">
+    <div class="card">
+      <h2>Timeline</h2>
+      <div class="sub">Newest first. Times in Central.</div>
+      <table>
+        {d.timeline.map((t) => <tr><td class="tiny" style="white-space:nowrap">{when(t.at)}</td><td><span class={`tag ${KIND[t.kind] ?? ""}`}>{t.kind}</span></td><td>{t.text}</td></tr>)}
+      </table>
+    </div>
+    <div class="card">
+      <h3>Record a next step</h3>
+      <div class="sub tiny">For things that happened outside our systems (a call, a deposit paid by check). Systems should send these through /api/ingest/event.</div>
+      <form id="ms" class="row" style="flex-wrap:wrap">
+        <select name="type">{MILESTONES.map((m) => <option value={m}>{MILESTONE_LABEL[m]}</option>)}</select>
+        <button class="btn">Save</button>
+      </form>
+      <h3 style="margin-top:18px">What we sent</h3>
+      {d.sent.length ? <table>{d.sent.map((s: any) => <tr><td class="tiny">{s.name.replace("open_house.", "")}</td><td class="tiny">{when(s.created_at)}</td><td class="tiny">{s.resend_status === "ok" ? "to Resend" : s.resend_status ?? "queued"}</td></tr>)}</table> : <div class="tiny muted">Nothing yet.</div>}
+    </div>
+  </div>
+  <script is:inline define:vars={{ email: f.email }}>
+    document.getElementById("ms").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const type = new FormData(e.target).get("type");
+      const r = await fetch("/api/admin-track", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "add_milestone", type, email }) }).then((r) => r.json());
+      if (r.ok) location.reload(); else e.target.querySelector("button").textContent = r.error || "Didn't save";
+    });
+  </script>
+</Admin>

@@ -1,0 +1,130 @@
+---
+// Shell for the tracking admin: left nav, date range, white cards. Looks follow Paper A2/A3 (Dec 15).
+interface Props { title: string; active: string; range?: { from: string; to: string } | null; wide?: boolean }
+const { title, active, range = null } = Astro.props;
+const nav = [
+  ["overview", "/admin", "Overview"],
+  ["open-houses", "/admin/open-houses", "Open houses"],
+  ["emails", "/admin/emails", "Emails"],
+  ["texts", "/admin/texts", "Texts"],
+  ["site", "/admin/site", "Site"],
+  ["families", "/admin/families", "Families"],
+  ["setup", "/admin/setup", "Setup, keys and imports"],
+];
+const qs = (from: string, to: string) => `?from=${from}&to=${to}`;
+const today = new Date().toISOString().slice(0, 10);
+const back = (d: number) => new Date(Date.now() - (d - 1) * 86400000).toISOString().slice(0, 10);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title} · Alpha Live admin</title>
+    <link rel="icon" href="/alpha-logo.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500;700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" />
+  </head>
+  <body>
+    <header class="bar">
+      <a class="logo" href="/admin"><img src="/alpha-logo.svg" alt="Alpha" width="74" height="25" /><span>SPORTS ONLINE · ADMIN</span></a>
+      {range && (
+        <form class="range" method="get">
+          <a class={`chip ${range.from === back(7) && range.to === today ? "on" : ""}`} href={qs(back(7), today)}>7 days</a>
+          <a class={`chip ${range.from === back(30) && range.to === today ? "on" : ""}`} href={qs(back(30), today)}>30 days</a>
+          <a class={`chip ${range.from === back(90) && range.to === today ? "on" : ""}`} href={qs(back(90), today)}>90 days</a>
+          <input type="date" name="from" value={range.from} /> <span class="muted">to</span> <input type="date" name="to" value={range.to} />
+          <button class="chip">Show</button>
+        </form>
+      )}
+      <a class="run" href="/admin/open-house">Run an open house</a>
+    </header>
+    <div class="shell">
+      <nav class="side">
+        {nav.map(([k, href, label]) => <a class={k === active ? "on" : ""} href={href + (range && k !== "setup" && k !== "families" ? qs(range.from, range.to) : "")}>{label}</a>)}
+      </nav>
+      <main><slot /></main>
+    </div>
+  </body>
+</html>
+<style is:global>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f8fafc; color: #0b0b1a; font: 15px/1.5 Inter, system-ui, sans-serif; }
+  a { color: #0000ef; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  h1, h2, h3 { font-family: "Plus Jakarta Sans", Inter, sans-serif; font-weight: 800; letter-spacing: -0.01em; margin: 0; }
+  h1 { font-size: 30px; }
+  h2 { font-size: 19px; }
+  h3 { font-size: 15px; }
+  .bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 16px; padding: 12px 22px; background: #fff; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; }
+  .logo { display: flex; align-items: center; gap: 10px; color: #0000ef; font: 800 10px "Plus Jakarta Sans", sans-serif; letter-spacing: .08em; }
+  .logo img { display: block; }
+  .range { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+  .range input { font: 13px Inter, sans-serif; padding: 5px 8px; border: 1px solid #e2e8f0; border-radius: 8px; }
+  .chip { display: inline-block; font: 600 13px Inter, sans-serif; padding: 6px 12px; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; color: #0b0b1a; cursor: pointer; }
+  .chip.on { background: #0b0b1a; color: #fff; border-color: #0b0b1a; }
+  .run { font: 600 13px Inter, sans-serif; background: #0000ef; color: #fff; padding: 8px 14px; border-radius: 999px; }
+  .run:hover { text-decoration: none; }
+  .shell { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 57px); }
+  .side { padding: 20px 12px; border-right: 1px solid #e2e8f0; background: #fff; display: flex; flex-direction: column; gap: 2px; }
+  .side a { padding: 9px 12px; border-radius: 10px; color: #334155; font-weight: 500; }
+  .side a.on { background: #eef0ff; color: #0000ef; font-weight: 700; }
+  .side a:hover { text-decoration: none; background: #f1f5f9; }
+  main { padding: 26px 30px 80px; max-width: 1400px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .sub { color: #64748b; margin-top: 4px; max-width: 760px; }
+  .muted { color: #64748b; }
+  .tiny { font-size: 12px; }
+  .mono { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; }
+  .label { font: 600 11px "Geist Mono", ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; min-width: 0; }
+  .card h2 + .sub, .card h3 + .sub { margin-bottom: 12px; }
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .split { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 16px; }
+  .kpi .v { font: 800 28px "Plus Jakarta Sans", sans-serif; letter-spacing: -0.02em; margin-top: 2px; }
+  .kpi .v small { font: 600 13px Inter, sans-serif; color: #64748b; margin-left: 6px; letter-spacing: 0; }
+  .kpi.blue { background: #0000ef; border-color: #0000ef; color: #fff; }
+  .kpi.blue .label, .kpi.blue .v small { color: #dbe1ff; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font: 600 11px "Geist Mono", ui-monospace, monospace; letter-spacing: .05em; text-transform: uppercase; color: #64748b; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+  td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr:hover td { background: #fafbff; }
+  .scroll { overflow-x: auto; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .bars { display: flex; flex-direction: column; gap: 10px; }
+  .bars .b { display: grid; grid-template-columns: minmax(140px, 260px) 1fr 120px; gap: 12px; align-items: center; }
+  .bars .track { height: 22px; background: #f1f5f9; border-radius: 6px; overflow: hidden; }
+  .bars .fill { height: 100%; background: #0000ef; border-radius: 6px; }
+  .bars .fill.light { background: #9aa5ff; }
+  .bars .val { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
+  .bars .val small { color: #64748b; font-weight: 500; }
+  .tag { display: inline-block; font: 600 11px Inter, sans-serif; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #334155; white-space: nowrap; }
+  .tag.blue { background: #eef0ff; color: #0000ef; }
+  .tag.green { background: #dcfce7; color: #166534; }
+  .tag.amber { background: #fef3c7; color: #92400e; }
+  .tag.red { background: #fee2e2; color: #991b1b; }
+  .empty { padding: 18px; border: 1px dashed #cbd5e1; border-radius: 12px; color: #64748b; background: #fbfdff; }
+  .callout { background: #0b0b1a; color: #fff; border-radius: 14px; padding: 14px 18px; }
+  .callout b { color: #c7d0ff; }
+  .btn { font: 600 14px Inter, sans-serif; background: #0000ef; color: #fff; border: 0; border-radius: 999px; padding: 9px 16px; cursor: pointer; }
+  .btn.ghost { background: #fff; color: #0b0b1a; border: 1px solid #e2e8f0; }
+  input[type=text], input[type=search], select, textarea { font: 14px Inter, sans-serif; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; }
+  textarea { width: 100%; font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; }
+  pre { background: #0b0b1a; color: #e2e8f0; padding: 14px; border-radius: 12px; overflow-x: auto; font: 12px/1.5 "Geist Mono", ui-monospace, monospace; margin: 8px 0 0; white-space: pre-wrap; word-break: break-all; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  @media (max-width: 900px) {
+    .shell { grid-template-columns: 1fr; }
+    .side { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid #e2e8f0; padding: 8px; }
+    .side a { white-space: nowrap; }
+    main { padding: 18px 14px 60px; }
+    .g2, .g3, .split { grid-template-columns: 1fr; }
+    .bars .b { grid-template-columns: 1fr 90px; }
+    .bars .b .track { grid-column: 1 / -1; grid-row: 2; }
+  }
+</style>

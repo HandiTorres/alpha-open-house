@@ -188,3 +188,127 @@ create table if not exists poll_votes (
   created_at      timestamptz not null default now(),
   primary key (session_id, scene, registration_id)
 );
+
+-- ===== Tracking (Dec 15 2026): everything about a family in one home =====
+-- Emails (Resend webhooks), texts (Tessa's number or Twilio), site visits (/t.js),
+-- next steps (test, shadow day, call, deposit, enrollment from the CRM) and API keys.
+-- PostHog only ever gets a copy. The admin pages, /api/v1 and /mcp all read these tables.
+
+create table if not exists app_meta (
+  key        text primary key,
+  value      text,
+  updated_at timestamptz not null default now()
+);
+
+-- One row per Resend webhook event (sent, delivered, opened, clicked, bounced, complained, delayed, failed).
+create table if not exists email_events (
+  id            bigserial primary key,
+  hook_id       text unique,                       -- svix-id, so a retried webhook is stored once
+  email_id      text,                              -- Resend's id for the email
+  type          text not null,                     -- 'sent' | 'delivered' | 'opened' | 'clicked' | 'bounced' | 'complained' | 'delayed' | 'failed'
+  to_email      text,
+  subject       text,
+  link          text,                              -- clicked link
+  registrant_id uuid references registrants(id),
+  at            timestamptz not null default now(),
+  raw           jsonb not null default '{}'::jsonb
+);
+create index if not exists email_events_at_idx on email_events (at);
+create index if not exists email_events_email_idx on email_events (email_id);
+create index if not exists email_events_to_idx on email_events (to_email);
+
+-- Every text in or out, one thread per family phone number (E.164).
+create table if not exists sms_messages (
+  id            bigserial primary key,
+  provider      text not null default 'unknown',   -- 'twilio' | 'tessa' | 'salesmessage' | 'manual' ...
+  provider_id   text,                              -- the provider's message id (dedupe)
+  direction     text not null check (direction in ('in', 'out')),
+  phone         text not null,                     -- the family's number, +1XXXXXXXXXX
+  our_number    text,
+  body          text not null default '',
+  status        text,                              -- out: queued | sent | delivered | failed | undelivered; in: received
+  sender        text,                              -- out: 'tessa' | 'staff' | 'auto'; in: 'parent'
+  template      text,                              -- which planned text this was (T1, T3 ...), when known
+  registrant_id uuid references registrants(id),
+  at            timestamptz not null default now(),
+  read          jsonb,                             -- in: { intent, topic, needs_person, summary }
+  read_at       timestamptz,
+  handled_at    timestamptz,                       -- a person dealt with it
+  handled_by    text,
+  raw           jsonb not null default '{}'::jsonb,
+  unique (provider, provider_id)
+);
+create index if not exists sms_phone_idx on sms_messages (phone, at);
+create index if not exists sms_at_idx on sms_messages (at);
+
+create table if not exists sms_optouts (
+  phone      text primary key,
+  at         timestamptz not null default now(),
+  source     text
+);
+
+-- Site visits from /t.js: pageviews, tracked clicks, and "identify" when a form with an email is sent.
+create table if not exists site_events (
+  id            bigserial primary key,
+  site          text not null default 'alpha',     -- which site sent it (data-site on the script tag)
+  vid           text not null,                     -- visitor id (first-party cookie)
+  sid           text,                              -- visit id (30 minutes idle = new visit)
+  type          text not null,                     -- 'pageview' | 'click' | 'identify'
+  host          text,
+  path          text,
+  title         text,
+  ref           text,                              -- referrer host
+  utm_source    text,
+  utm_medium    text,
+  utm_campaign  text,
+  utm_content   text,
+  label         text,                              -- click: button or link text / data-track value
+  email         text,                              -- identify only
+  device        text,                              -- 'phone' | 'tablet' | 'desktop'
+  country       text,
+  region        text,
+  registrant_id uuid references registrants(id),
+  at            timestamptz not null default now()
+);
+create index if not exists site_events_at_idx on site_events (at);
+create index if not exists site_events_vid_idx on site_events (vid);
+
+-- Next steps outside the room: placement test, shadow day, call, deposit, application, enrollment.
+create table if not exists milestones (
+  id            bigserial primary key,
+  type          text not null check (type in ('test_link_opened', 'test_started', 'test_finished', 'shadow_booked', 'shadow_attended',
+                  'shadow_missed', 'call_booked', 'call_done', 'deposit_paid', 'applied', 'enrolled', 'withdrawn')),
+  email         text,
+  phone         text,
+  registrant_id uuid references registrants(id),
+  source        text not null default 'api',       -- 'crm' | 'test' | 'import' | 'room' | 'admin' | 'api'
+  ext_id        text,                              -- the other system's id, so re-sends don't double count
+  at            timestamptz not null default now(),
+  props         jsonb not null default '{}'::jsonb,
+  created_at    timestamptz not null default now()
+);
+create unique index if not exists milestones_ext_uniq on milestones (type, source, ext_id) where ext_id is not null;
+create index if not exists milestones_at_idx on milestones (type, at);
+
+-- Keys for /api/v1 and /mcp ('read') and for the intake endpoints ('ingest'). Only the hash is stored.
+create table if not exists api_keys (
+  id           uuid primary key default gen_random_uuid(),
+  name         text not null,
+  kind         text not null check (kind in ('read', 'ingest')),
+  hash         text not null unique,
+  last4        text not null,
+  created_at   timestamptz not null default now(),
+  last_used_at timestamptz,
+  revoked_at   timestamptz
+);
+
+-- CSV imports (enrollments from the CRM, test results), for the audit trail.
+create table if not exists imports (
+  id         bigserial primary key,
+  kind       text not null,
+  filename   text,
+  rows_in    int not null default 0,
+  rows_saved int not null default 0,
+  note       text,
+  created_at timestamptz not null default now()
+);

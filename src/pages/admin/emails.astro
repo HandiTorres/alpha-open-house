@@ -1,0 +1,68 @@
+---
+// Every email: sent, delivered, opened, clicked, bounced, complaints, per email and per link.
+import Admin from "../../layouts/Admin.astro";
+import { adminGate } from "../../lib/adminauth";
+import { ensureSchema } from "../../lib/track";
+import { emailTotals, emailsBySubject, emailLinks, emailRecent, rangeFrom } from "../../lib/metrics";
+import { sql } from "../../lib/db";
+import { num, pct, when, ago } from "../../lib/fmt";
+const gate = adminGate(Astro);
+if (gate) return gate;
+await ensureSchema();
+const range = rangeFrom(Astro.url.searchParams);
+const [t, rows, links, recent, last] = await Promise.all([emailTotals(range), emailsBySubject(range), emailLinks(range), emailRecent(60),
+  sql()`select max(at) as at from email_events`]);
+const lastAt = (last as any[])[0]?.at;
+const TYPE: Record<string, string> = { sent: "", delivered: "green", opened: "blue", clicked: "blue", bounced: "red", complained: "red", delayed: "amber", failed: "red" };
+---
+<Admin title="Emails" active="emails" range={range}>
+  <div class="head"><div>
+    <div class="label">Resend</div>
+    <h1>Emails</h1>
+    <div class="sub">Each email's events come from Resend's webhook. Last event received: {lastAt ? ago(lastAt) : "none yet"}. Opens are a soft number: Apple Mail opens every email on its own, so read clicks as the real signal.</div>
+  </div></div>
+
+  {!lastAt && <div class="empty">No email events yet. Emails start counting here once: the alphasports.school domain is verified in Resend, RESEND_API_KEY is in Vercel, and the Resend webhook points at <span class="mono">/api/hooks/resend</span>. See <a href="/admin/setup">Setup</a>.</div>}
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Sent</div><div class="v">{num(t.sent)}</div></div>
+    <div class="kpi"><div class="label">Delivered</div><div class="v">{num(t.delivered)}</div></div>
+    <div class="kpi"><div class="label">Opened</div><div class="v">{num(t.opened)}<small>{pct(t.openRate)}</small></div></div>
+    <div class="kpi blue"><div class="label">Clicked</div><div class="v">{num(t.clicked)}<small>{pct(t.clickRate)}</small></div></div>
+    <div class="kpi"><div class="label">Bounced</div><div class="v">{num(t.bounced)}<small>{pct(t.bounceRate)}</small></div></div>
+    <div class="kpi"><div class="label">Spam complaints</div><div class="v">{num(t.complained)}</div></div>
+  </div>
+
+  <div class="card scroll">
+    <h2>Each email</h2>
+    <div class="sub">Grouped by subject line. Open and click rates are out of delivered. Click to open = clicked / opened.</div>
+    {rows.length ? (
+      <table>
+        <tr><th>Subject</th><th class="n">Sent</th><th class="n">Delivered</th><th class="n">Opened</th><th class="n">Open rate</th><th class="n">Clicked</th>
+          <th class="n">Click rate</th><th class="n">Click to open</th><th class="n">Bounced</th><th class="n">Spam</th><th>Last sent</th></tr>
+        {rows.map((r) => <tr><td>{r.subject}</td><td class="n">{num(r.sent)}</td><td class="n">{num(r.delivered)}</td><td class="n">{num(r.opened)}</td><td class="n">{pct(r.openRate)}</td>
+          <td class="n">{num(r.clicked)}</td><td class="n">{pct(r.clickRate)}</td><td class="n">{pct(r.clickToOpen)}</td><td class="n">{num(r.bounced)}</td><td class="n">{num(r.complained)}</td><td class="tiny">{when(r.last_at)}</td></tr>)}
+      </table>
+    ) : <div class="empty">No emails in this period.</div>}
+  </div>
+
+  <div class="grid g2">
+    <div class="card scroll">
+      <h2>Links clicked</h2>
+      <div class="sub">Which buttons in the emails people actually use.</div>
+      {links.length ? (
+        <table><tr><th>Link</th><th class="n">Clicks</th><th class="n">People</th></tr>
+          {links.map((l) => <tr><td class="tiny" style="word-break:break-all">{l.link}</td><td class="n">{num(l.clicks)}</td><td class="n">{num(l.people)}</td></tr>)}</table>
+      ) : <div class="empty">No clicks yet.</div>}
+    </div>
+    <div class="card scroll">
+      <h2>Latest events</h2>
+      <div class="sub">The newest 60, across every email.</div>
+      {recent.length ? (
+        <table><tr><th>When</th><th>What</th><th>Who</th><th>Email</th></tr>
+          {recent.map((e) => <tr><td class="tiny">{when(e.at)}</td><td><span class={`tag ${TYPE[e.type] ?? ""}`}>{e.type}</span></td>
+            <td class="tiny">{e.registrant_id ? <a href={`/admin/families/${e.registrant_id}`}>{e.parent_first ?? e.to_email}</a> : e.to_email}</td><td class="tiny">{e.subject}</td></tr>)}</table>
+      ) : <div class="empty">Nothing yet.</div>}
+    </div>
+  </div>
+</Admin>

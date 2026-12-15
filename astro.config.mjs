@@ -8,5 +8,5 @@ export default defineConfig({
   output: "server",
   adapter: vercel(),
   site: process.env.SITE_URL,
-  security: { checkOrigin: true },
+  security: { checkOrigin: false }, // src/middleware.ts does the same check, minus webhooks and the site beacon
 });

@@ -1,0 +1,52 @@
+---
+// Every family, newest activity first. Search by name, email or phone; filter by what happened at their last open house.
+import Admin from "../../../layouts/Admin.astro";
+import { adminGate } from "../../../lib/adminauth";
+import { ensureSchema, MILESTONE_LABEL } from "../../../lib/track";
+import { families } from "../../../lib/metrics";
+import { ago, name, athlete, phoneFmt, when } from "../../../lib/fmt";
+const gate = adminGate(Astro);
+if (gate) return gate;
+await ensureSchema();
+const q = Astro.url.searchParams.get("q") ?? "";
+const state = Astro.url.searchParams.get("state") || null;
+const rows = await families({ q, state });
+const STATES: [string, string][] = [["", "Everyone"], ["registered", "Signed up, not held yet"], ["live_full", "Stayed to the end"], ["live_partial", "Left early"], ["missed", "Missed it"], ["replay_watched", "Watched the replay"]];
+const STATE: Record<string, string> = { live_full: "Stayed to the end", live_partial: "Left early", missed: "Missed it", replay_watched: "Watched the replay", registered: "Signed up" };
+const lastStep = (s: string | null) => {
+  if (!s) return null;
+  const order = ["enrolled", "deposit_paid", "applied", "call_done", "shadow_attended", "shadow_booked", "call_booked", "test_finished", "test_started", "test_link_opened"];
+  const have = s.split(",");
+  const top = order.find((o) => have.includes(o));
+  return top ? MILESTONE_LABEL[top] : null;
+};
+---
+<Admin title="Families" active="families">
+  <div class="head"><div>
+    <div class="label">The CRM view</div>
+    <h1>Families</h1>
+    <div class="sub">Everyone who signed up for an open house. Open a family for one timeline of every visit, email, text, question and next step.</div>
+  </div>
+  <form method="get" class="row">
+    <input type="search" name="q" value={q} placeholder="Name, email or phone" />
+    <select name="state">{STATES.map(([k, l]) => <option value={k} selected={(state ?? "") === k}>{l}</option>)}</select>
+    <button class="btn ghost">Show</button>
+  </form></div>
+  <div class="card scroll">
+    {rows.length ? (
+      <table>
+        <tr><th>Family</th><th>Athlete</th><th>Open house</th><th>Furthest step</th><th>Source</th><th>Last activity</th></tr>
+        {rows.map((f) => (
+          <tr>
+            <td><a href={`/admin/families/${f.id}`}><b>{name(f)}</b></a><div class="tiny muted">{f.email}{f.mobile ? ` · ${phoneFmt(f.mobile)}` : ""}</div></td>
+            <td class="tiny">{athlete(f)}</td>
+            <td>{f.last_state ? <span class={`tag ${f.last_state === "live_full" ? "green" : f.last_state === "missed" ? "amber" : "blue"}`}>{STATE[f.last_state] ?? f.last_state}</span> : "–"}<div class="tiny muted">{f.last_session_at ? when(f.last_session_at) : ""}</div></td>
+            <td>{f.enrolled ? <span class="tag green">Enrolled</span> : lastStep(f.steps) ? <span class="tag blue">{lastStep(f.steps)}</span> : <span class="muted tiny">None yet</span>}</td>
+            <td class="tiny">{f.source ?? "–"}</td>
+            <td class="tiny">{ago(f.last_activity)}</td>
+          </tr>
+        ))}
+      </table>
+    ) : <div class="empty">No families match.</div>}
+  </div>
+</Admin>

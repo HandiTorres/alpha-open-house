@@ -1,0 +1,60 @@
+---
+// One text thread with a family, every message, the read on each reply, and the family's next steps.
+import Admin from "../../../layouts/Admin.astro";
+import { adminGate } from "../../../lib/adminauth";
+import { ensureSchema, normPhone, MILESTONE_LABEL } from "../../../lib/track";
+import { textThread } from "../../../lib/metrics";
+import { INTENT_LABEL } from "../../../lib/textread";
+import { sql } from "../../../lib/db";
+import { when, phoneFmt, name, athlete } from "../../../lib/fmt";
+const gate = adminGate(Astro);
+if (gate) return gate;
+await ensureSchema();
+const phone = normPhone(decodeURIComponent(Astro.params.phone ?? ""));
+if (!phone) return new Response("Not a phone number", { status: 404 });
+const th = await textThread(phone);
+const f = th.family;
+const steps = f ? ((await sql()`select type, source, at from milestones where registrant_id = ${f.id} order by at desc`) as any[]) : [];
+const lastMsg = th.messages[th.messages.length - 1];
+const open = lastMsg && lastMsg.direction === "in" && !lastMsg.handled_at ? 1 : 0;
+---
+<Admin title={`Texts · ${phoneFmt(phone)}`} active="texts">
+  <div class="head"><div>
+    <div class="label"><a href="/admin/texts">Texts</a> / thread</div>
+    <h1>{f ? name(f) : phoneFmt(phone)}</h1>
+    <div class="sub">{phoneFmt(phone)}{f ? ` · ${athlete(f)} · ${f.email}` : " · not matched to an open house family yet"}{th.optedOut ? " · opted out of texts" : ""}</div>
+  </div>
+  <div class="row">
+    {f && <a class="btn ghost" href={`/admin/families/${f.id}`}>Family page</a>}
+    <button class="btn ghost" id="read">Read replies now</button>
+    {open > 0 && <button class="btn" id="done">Mark handled</button>}
+  </div></div>
+
+  <div class="grid split">
+    <div class="card">
+      {th.messages.length ? th.messages.map((m: any) => (
+        <div style={`display:flex;justify-content:${m.direction === "in" ? "flex-start" : "flex-end"};margin:8px 0`}>
+          <div style={`max-width:78%;padding:10px 14px;border-radius:16px;${m.direction === "in" ? "background:#f1f5f9" : "background:#0000ef;color:#fff"}`}>
+            <div style="white-space:pre-wrap">{m.body}</div>
+            <div class="tiny" style={`margin-top:4px;opacity:.75`}>{when(m.at)} · {m.direction === "in" ? "parent" : (m.sender ?? "us")}{m.template ? ` · ${m.template}` : ""}{m.status && m.direction === "out" ? ` · ${m.status}` : ""}{m.handled_at ? ` · handled${m.handled_by ? ` by ${m.handled_by}` : ""}` : ""}</div>
+            {m.read && <div style="margin-top:6px"><span class="tag blue">{INTENT_LABEL[m.read.intent] ?? m.read.intent}</span> <span class="tag">{m.read.topic}</span> {m.read.needs_person && !m.handled_at && <span class="tag amber">Needs a person</span>}<div class="tiny" style="margin-top:3px">{m.read.summary}</div></div>}
+          </div>
+        </div>
+      )) : <div class="empty">No messages.</div>}
+    </div>
+    <div class="card">
+      <h3>Next steps</h3>
+      {steps.length ? <table>{steps.map((s) => <tr><td>{MILESTONE_LABEL[s.type] ?? s.type}</td><td class="tiny">{when(s.at)}</td></tr>)}</table> : <div class="tiny muted">None recorded yet.</div>}
+      {f && <><h3 style="margin-top:16px">Family</h3><table>
+        <tr><td class="muted">Parent</td><td>{f.parent_first} {f.parent_last}</td></tr>
+        <tr><td class="muted">Athlete</td><td>{athlete(f)}</td></tr>
+        <tr><td class="muted">Texts OK</td><td>{f.sms_consent ? `Yes, ${when(f.sms_consent_at)}` : "Not given"}</td></tr>
+        <tr><td class="muted">Source</td><td>{f.source ?? "–"}</td></tr></table></>}
+    </div>
+  </div>
+  <script is:inline define:vars={{ phone }}>
+    const post = (b) => fetch("/api/admin-track", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json());
+    document.getElementById("done")?.addEventListener("click", async () => { await post({ action: "handle_thread", phone }); location.reload(); });
+    document.getElementById("read")?.addEventListener("click", async (e) => { e.target.textContent = "Reading…"; const r = await post({ action: "read_texts" }); e.target.textContent = `Read ${r.read ?? 0}`; setTimeout(() => location.reload(), 600); });
+  </script>
+</Admin>

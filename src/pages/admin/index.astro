@@ -1,0 +1,109 @@
+---
+// Overview: the whole funnel, site visit to enrollment, with the step that loses the most people called out.
+import Admin from "../../layouts/Admin.astro";
+import { adminGate } from "../../lib/adminauth";
+import { ensureSchema } from "../../lib/track";
+import { funnel, signupSources, upcoming, rangeFrom } from "../../lib/metrics";
+import { num, pct, when, bar } from "../../lib/fmt";
+const gate = adminGate(Astro);
+if (gate) return gate;
+await ensureSchema();
+const range = rangeFrom(Astro.url.searchParams);
+const [f, sources, next] = await Promise.all([funnel(range), signupSources(range), upcoming()]);
+const max = Math.max(...f.steps.map((s) => s.n), 1);
+const drop = f.biggestDrop as null | { from: string; to: string; rate: number };
+---
+<Admin title="Overview" active="overview" range={range}>
+  <div class="head">
+    <div>
+      <div class="label">Every open house number, one place</div>
+      <h1>Overview</h1>
+      <div class="sub">From a site visit to an enrolled athlete. Every number comes from the Alpha Live database, so this page, the API and Claude always agree.</div>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Site visitors</div><div class="v">{num(f.site.visitors)}</div></div>
+    <div class="kpi"><div class="label">Open house sign-ups</div><div class="v">{num(f.steps[1].n)}</div></div>
+    <div class="kpi"><div class="label">Showed up live</div><div class="v">{num(f.openHouses.showed)}<small>{pct(f.openHouses.showRate)}</small></div></div>
+    <div class="kpi"><div class="label">Stayed to the end</div><div class="v">{num(f.openHouses.stayed)}</div></div>
+    <div class="kpi"><div class="label">Started the test</div><div class="v">{num(f.milestones.test_started)}</div></div>
+    <div class="kpi"><div class="label">Shadow days booked</div><div class="v">{num(f.milestones.shadow_booked)}</div></div>
+    <div class="kpi blue"><div class="label">Enrolled</div><div class="v">{num(f.milestones.enrolled)}</div></div>
+  </div>
+
+  {drop && <div class="callout">Biggest drop this period: <b>{drop.from}</b> to <b>{drop.to}</b>, only {drop.rate}% make it. Fix that step first.</div>}
+
+  <div class="card">
+    <h2>The funnel</h2>
+    <div class="sub">Each bar is a count for the period. The % is how many made it from the step above. Open house rows count families registered for open houses held in the period; next steps count by the date they happened.</div>
+    <div class="bars">
+      {f.steps.map((s, i) => (
+        <div class="b">
+          <div>{s.label}</div>
+          <div class="track"><div class={`fill ${i < 2 ? "light" : ""}`} style={`width:${bar(s.n, max)}`}></div></div>
+          <div class="val">{num(s.n)} {s.rate != null && <small>· {s.rate}%</small>}</div>
+        </div>
+      ))}
+    </div>
+  </div>
+
+  <div class="grid g3">
+    <div class="card">
+      <h3>Emails</h3>
+      <div class="sub tiny">Unique emails, from Resend's webhook.</div>
+      <table>
+        <tr><td>Sent</td><td class="n">{num(f.emails.sent)}</td></tr>
+        <tr><td>Opened</td><td class="n">{num(f.emails.opened)} <span class="muted">{pct(f.emails.openRate)}</span></td></tr>
+        <tr><td>Clicked</td><td class="n">{num(f.emails.clicked)} <span class="muted">{pct(f.emails.clickRate)}</span></td></tr>
+        <tr><td>Bounced</td><td class="n">{num(f.emails.bounced)}</td></tr>
+      </table>
+      <p class="tiny"><a href={`/admin/emails?from=${range.from}&to=${range.to}`}>Every email →</a></p>
+    </div>
+    <div class="card">
+      <h3>Texts</h3>
+      <div class="sub tiny">Every text in and out, from Tessa's number.</div>
+      <table>
+        <tr><td>Families texted</td><td class="n">{num(f.texts.texted)}</td></tr>
+        <tr><td>Wrote back</td><td class="n">{num(f.texts.repliedFamilies)} <span class="muted">{pct(f.texts.replyRate)}</span></td></tr>
+        <tr><td>Median wait for our reply</td><td class="n">{f.texts.medianReplyMinutes == null ? "–" : `${f.texts.medianReplyMinutes} min`}</td></tr>
+        <tr><td><b>Waiting on a person now</b></td><td class="n"><b>{num(f.texts.needsPerson)}</b></td></tr>
+      </table>
+      <p class="tiny"><a href="/admin/texts?show=needs_person">Answer them →</a></p>
+    </div>
+    <div class="card">
+      <h3>From the room</h3>
+      <div class="sub tiny">Families who clicked a next-step button in the room or on the replay.</div>
+      <table>
+        <tr><td>Placement test</td><td class="n">{num(f.roomClicks.test)}</td></tr>
+        <tr><td>Shadow day</td><td class="n">{num(f.roomClicks.shadow)}</td></tr>
+        <tr><td>Talk to a person</td><td class="n">{num(f.roomClicks.call)}</td></tr>
+        <tr><td>Watched the replay</td><td class="n">{num(f.openHouses.replay)}</td></tr>
+      </table>
+      <p class="tiny"><a href={`/admin/open-houses?from=${range.from}&to=${range.to}`}>Each open house →</a></p>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h2>Where sign-ups came from</h2>
+      <div class="sub">The page or link that sent each family, and how many of them showed up.</div>
+      {sources.length ? (
+        <table>
+          <tr><th>Source</th><th class="n">Signed up</th><th class="n">Showed up</th><th class="n">Show rate</th></tr>
+          {sources.map((s) => <tr><td>{s.source}</td><td class="n">{num(s.signups)}</td><td class="n">{num(s.showed)}</td><td class="n">{pct(s.signups ? Math.round((s.showed / s.signups) * 1000) / 10 : null)}</td></tr>)}
+        </table>
+      ) : <div class="empty">No sign-ups in this period yet.</div>}
+    </div>
+    <div class="card">
+      <h2>Next open houses</h2>
+      <div class="sub">Times show in Central.</div>
+      {next.length ? (
+        <table>
+          <tr><th>When</th><th>Host</th><th class="n">Signed up</th></tr>
+          {next.map((s) => <tr><td>{when(s.starts_at)} {s.status === "live" && <span class="tag red">Live</span>}</td><td>{s.host_name ?? "–"}</td><td class="n">{num(s.registered)}</td></tr>)}
+        </table>
+      ) : <div class="empty">No open house on the calendar. Add one in <a href="/admin/open-house">Run an open house</a>.</div>}
+    </div>
+  </div>
+</Admin>

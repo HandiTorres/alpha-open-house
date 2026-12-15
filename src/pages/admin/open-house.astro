@@ -1,12 +1,18 @@
 ---
-// Admin: sessions, the session report, families, leftover questions, room settings. Link: /admin/open-house?k=<ADMIN_KEY>
+// Run the open houses: sessions, host and moderator links, room settings, the live session report.
+// Link: /admin/open-house?k=<ADMIN_KEY> once; after that the admin cookie is enough (see src/lib/adminauth.ts).
 import Room from "../../layouts/Room.astro";
 import { env } from "../../lib/env";
+import { isAdmin, signIn } from "../../lib/adminauth";
+import { safeEqual } from "../../lib/track";
 const k = Astro.url.searchParams.get("k") ?? Astro.url.searchParams.get("key") ?? "";
-let ok = false;
-let keySet = true;
-try { ok = !!k && k === env.adminKey(); } catch { keySet = false; }
-if (!keySet) return new Response("ADMIN_KEY isn't set yet. Add it in Vercel (Settings > Environment Variables), redeploy, then open /admin/open-house?k=<that key>.", { status: 503, headers: { "content-type": "text/plain" } });
-if (!ok) return new Response("Not allowed.", { status: 401, headers: { "content-type": "text/plain" } });
+let key: string | null = null;
+try { key = env.adminKey(); } catch { key = null; }
+if (!key) return new Response("ADMIN_KEY isn't set yet. Add it in Vercel (Settings > Environment Variables), redeploy, then open /admin/open-house?k=<that key>.", { status: 503, headers: { "content-type": "text/plain" } });
+const viaLink = !!k && safeEqual(k, key);
+if (viaLink) signIn(Astro.cookies, Astro.url);
+if (!viaLink && !isAdmin(Astro.cookies, Astro.request)) return new Response("Not allowed. Open it once with your admin link (?k=...).", { status: 401, headers: { "content-type": "text/plain" } });
 ---
-<Room title="Admin · Alpha Live" config={{ role: "admin", k }} media={false} />
+<Room title="Admin · Alpha Live" config={{ role: "admin", k: key }} media={false}>
+<a href="/admin" style="position:fixed;right:16px;bottom:16px;z-index:50;background:#0000ef;color:#fff;font:600 14px Inter,system-ui;padding:10px 16px;border-radius:999px;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.15)">Tracking →</a>
+</Room>

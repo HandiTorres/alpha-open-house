@@ -60,6 +60,28 @@ No rewards or unlocks (Alejandro, Dec 14 2026): Jelani's mindset session is not 
 
 Drop-off: the viewer page beats every 15 s; the host marks each slide (button or the N key). That gives drop-off by minute and by slide, plus LiveKit join and leave webhooks as backup.
 
+## Tracking admin, API and Claude (Dec 15 2026)
+
+This app's Neon database is the one home for every number about the open house funnel. PostHog only gets a copy. The admin pages, `/api/v1` and `/mcp` all read the same functions (`src/lib/metrics.ts` through `src/lib/tools.ts`), so they never disagree.
+
+Tables (bottom of `db/schema.sql`; created on the first request by `ensureSchema()` in `src/lib/track.ts`; bump `SCHEMA_VERSION` when the schema changes): `email_events`, `sms_messages`, `sms_optouts`, `site_events`, `milestones`, `api_keys`, `imports`, `app_meta`.
+
+| Source | Comes in at | Auth |
+|---|---|---|
+| Resend (sent, delivered, opened, clicked, bounced, complained) | `POST /api/hooks/resend` | Svix signature, `RESEND_WEBHOOK_SECRET` |
+| Texts from Tessa's system, in and out | `POST /api/ingest/sms` (one or up to 500) | ingest key |
+| Texts from our own Twilio number | `POST /api/hooks/sms` (incoming and status callbacks) | `TWILIO_AUTH_TOKEN` signature |
+| Site visits (pageviews, clicks, email on forms) | `/t.js` posts to `/api/t` | none (public beacon, bots dropped) |
+| Placement test, shadow day, call, deposit, applied, enrolled | `POST /api/ingest/event` (up to 1,000), or CSV in /admin/setup | ingest key |
+
+Rows tie to a family by email, or by phone for texts. A visitor who types their email on any form gets all their earlier visits tied to the family. Same type + source + id is stored once, so systems can re-send safely.
+
+Admin pages (open any /admin page once with `?k=ADMIN_KEY`; a 30-day cookie holds a hash of the key, never the key): `/admin` overview funnel with the biggest drop, `/admin/open-houses`, `/admin/emails`, `/admin/texts` (inbox with "waiting on a person" and the AI read on each reply: intent, topic, needs a person, one-line summary; read by the 10-minute cron), `/admin/texts/<phone>`, `/admin/site`, `/admin/families` and `/admin/families/<id>` (one timeline of everything), `/admin/setup` (what's connected, keys, URLs, CSV import). `/admin/open-house` still runs the sessions.
+
+Keys: made in /admin/setup, shown once, only a hash stored. `read` keys open `/api/v1/*` and `/mcp`; `ingest` keys open `/api/ingest/*`. One key per person or system so any one can be turned off.
+
+`src/middleware.ts` replaces Astro's checkOrigin: cross-site form posts are blocked everywhere except the webhooks, intake endpoints, beacon, API and MCP, which check their own keys or signatures.
+
 ## Rules for anything parents see
 
 - Every fact must be confirmed. Unconfirmed items stay in [brackets] in code and never render to parents: tuition, deposit, start dates, grade range, the texting number.
