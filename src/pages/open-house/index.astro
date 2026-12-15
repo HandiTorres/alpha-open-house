@@ -13,6 +13,9 @@ try {
   dbError = true; // no DATABASE_URL yet: the page still renders
 }
 const preselect = Astro.url.searchParams.get("session");
+// The on-demand cut isn't recorded or built yet (/open-house/watch is Phase 3), so parents get no link to it.
+// Flip this when the watch page plays the real cut.
+const ON_DEMAND_READY = false;
 const consentText =
   "Yes, text me reminders and follow-ups about the open house. Message and data rates may apply. Reply STOP to opt out.";
 ---
@@ -25,7 +28,7 @@ const consentText =
     <form id="f" class="card" novalidate>
       <h3>Pick a time</h3>
       {sessions.length === 0 && (
-        <p class="muted">{dbError ? "Times load once the database is connected." : "No live times are posted right now."} You can <a href="/open-house/watch">watch it now</a> instead.</p>
+        <p class="muted">{dbError ? "Times load once the database is connected." : "No live times are posted right now. New times go up every week."}{ON_DEMAND_READY && <> You can <a href="/open-house/watch">watch it now</a> instead.</>}</p>
       )}
       {sessions.map((s, i) => (
         <label class="slot">
@@ -33,7 +36,7 @@ const consentText =
           {whenLine(s.starts_at)}
         </label>
       ))}
-      <p class="muted"><a href="/open-house/watch">Can't make a time? Watch it now.</a></p>
+      {ON_DEMAND_READY && <p class="muted"><a href="/open-house/watch">Can't make a time? Watch it now.</a></p>}
 
       <div class="row">
         <div><label for="pf">Your first name</label><input id="pf" name="parent_first" autocomplete="given-name" required /></div>

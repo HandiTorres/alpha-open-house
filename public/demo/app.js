@@ -253,7 +253,7 @@
         <div class="reacts">${S.settings.thumbs && live ? `<button data-act="thumb" title="Thumbs up">👍</button>` : ""}${S.settings.hands && live ? `<button data-act="hand" title="${me2.handRaised ? "Lower hand" : "Raise hand to ask out loud"}" style="${me2.handRaised ? "background:var(--accent-soft);border-color:var(--accent)" : ""}">✋</button>` : ""}${me2.onStage ? `<button data-act="leaveStage" title="Leave the stage" style="width:auto;padding:0 12px;border-radius:99px;font-size:13px">Leave stage</button>` : ""}</div>
         <div class="row" style="gap:8px">${Object.entries(D.panels).map(([k, p]) => `<button class="chip ${local.panel === k ? "on" : ""}" data-act="panel" data-k="${k}">${p.icon} ${esc(p.title)}</button>`).join("")}</div>
       </div>
-      ${panel ? `<div class="card" style="margin-top:12px"><div class="row between"><h3 style="margin:0">${panel.icon} ${esc(panel.title)}</h3><button class="btn sm light" data-act="panel" data-k="${local.panel}">Close</button></div>${panel.lines.map((l) => `<p style="margin:8px 0 0">${esc(l)}</p>`).join("")}${panel.cta ? `<button class="btn sm" style="margin-top:12px" data-act="ctaClick" data-k="call">${esc(panel.cta)}</button>` : ""}<p class="tiny muted" style="margin-top:10px">The session keeps playing above.</p></div>` : ""}`;
+      ${panel ? `<div class="card" style="margin-top:12px"><div class="row between"><h3 style="margin:0">${panel.icon} ${esc(panel.title)}</h3><button class="btn sm light" data-act="panel" data-k="${local.panel}">Close</button></div>${panel.lines.filter((l) => !/^\s*\[/.test(l)).map((l) => `<p style="margin:8px 0 0">${esc(l)}</p>`).join("")}${panel.cta ? `<button class="btn sm" style="margin-top:12px" data-act="ctaClick" data-k="call">${esc(panel.cta)}</button>` : ""}<p class="tiny muted" style="margin-top:10px">The session keeps playing above.</p></div>` : ""}`;
     const mine = S.questions.filter((q) => q.by === m.id);
     const pub = S.settings.answeredPublic ? S.questions.filter((q) => q.public && q.answer && q.by !== m.id) : [];
     const statusOf = (q) => {
@@ -549,6 +549,8 @@
   // Same rule as src/lib/brand.ts: parents never see Texas Sports Academy (the server enforces it live; this covers the demo).
   const OFF_BRAND = /texas\s*sports\s*academy|texassportsacademy|\bTSA\b/i;
   const OFF_BRAND_NOTE = "That names Texas Sports Academy. Parents in this room only hear about Alpha Sports Academy Online.";
+  const PLACEHOLDER = /\[[^\]]*\]/;
+  const PLACEHOLDER_NOTE = "Fill in or remove the [bracket] part first. Parents never see unconfirmed items.";
 
   // ---------- lobby videos ----------
   // Parents who join early watch these on a loop until the host goes live. The player lives outside #app
@@ -717,6 +719,7 @@
     sendText: (el) => {
       const id = el.dataset.id; const txt = (document.getElementById("d_" + id)?.value || "").trim(); if (!txt) return toast("Write the answer first.");
       if (OFF_BRAND.test(txt)) return toast(OFF_BRAND_NOTE);
+      if (PLACEHOLDER.test(txt)) return toast(PLACEHOLDER_NOTE);
       if (el.dataset.pub === "1" && OFF_BRAND.test(S.questions.find((x) => x.id === id)?.text || "")) return toast(`${OFF_BRAND_NOTE} The question names it, so answer just to them.`);
       act((s) => { const ids = [id, ...s.questions.filter((x) => x.dupOf === id).map((x) => x.id)]; s.questions.forEach((q) => { if (ids.includes(q.id)) { q.answer = txt; q.status = "answered_text"; q.public = el.dataset.pub === "1"; q.answeredAt = Date.now(); } }); });
     },

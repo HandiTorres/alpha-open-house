@@ -4,6 +4,8 @@
 // Phase 3 builds it: the form posts to /api/register with session_id 'on-demand', then the player
 // sends mode 'on_demand' heartbeats exactly like the replay page.
 import Base from "../../layouts/Base.astro";
+// Until the cut exists, nobody lands on a placeholder: send them to the live times.
+return Astro.redirect("/open-house", 302);
 ---
 <Base title="Watch the open house · Alpha Sports Academy Online">
   <main class="wrap narrow">

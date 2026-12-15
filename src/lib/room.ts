@@ -11,7 +11,7 @@
  */
 import { sql, sessionById, liveSecond, type SessionRow } from "./db";
 import { lobbyFor } from "./lobby";
-import { offBrand, OFF_BRAND_NOTE } from "./brand";
+import { offBrand, OFF_BRAND_NOTE, hasPlaceholder, PLACEHOLDER_NOTE } from "./brand";
 import { broadcast, setCanSpeak, muteParent, removeParent, startRecording, stopRecording } from "./livekit";
 import { triageQuestion } from "./ai";
 
@@ -339,6 +339,7 @@ export async function command(w: Who, b: Record<string, any>): Promise<Record<st
           const text = String(b.text ?? "").trim().slice(0, 1200);
           if (!text) return { error: "empty" };
           if (offBrand(text)) return { error: "offbrand", note: OFF_BRAND_NOTE };
+          if (hasPlaceholder(text)) return { error: "placeholder", note: PLACEHOLDER_NOTE };
           if (b.pub) {
             const [m] = (await sql()`select text from messages where id = ${qid}`) as any[];
             if (m && offBrand(m.text)) return { error: "offbrand", note: `${OFF_BRAND_NOTE} The question names it, so answer just to them.` };
